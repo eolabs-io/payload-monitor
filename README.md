@@ -1,13 +1,33 @@
 # starfall
 
-Firmware for the NXP FRDM-RW612, built on MCUXpresso SDK v26.12.00. It reads the
-board's P3T1755 temperature sensor once a second and prints the result over USB
-serial (115200 baud).
+Firmware for the NXP FRDM-RW612, built on MCUXpresso SDK v26.12.00. Once a
+second it reads every sensor, prints the results over USB serial (115200 baud)
+and appends a row to `STARFALL.CSV` on the OpenLog's microSD card.
+
+## Devices
+
+All share one I2C bus: FLEXCOMM2, SDA on GPIO_16, SCL on GPIO_17, 3.3 V.
+
+| Device | Measures | Address |
+|---|---|---|
+| P3T1755 (on the board) | temperature | `0x48` |
+| BME280, SparkFun SEN-15440 | temperature, pressure, humidity | `0x77` |
+| ISM330DHCX, SparkFun SEN-19895 | acceleration, rotation | `0x6B` |
+| MMC5983MA, SparkFun SEN-19895 | magnetic field | `0x30` |
+| Qwiic OpenLog, SparkFun DEV-15164 | (logs to microSD) | `0x2A` |
+
+These are the default addresses; changing a jumper on a board changes them. A
+missing device is reported and tried again every second.
+
+Each power-up or reconnection writes the CSV header again, which marks where a
+new run begins. The magnetometer is not corrected for nearby metal.
+
+## Layout
 
 - `main.c`: hardware start-up and the main loop
-- `temp_sensor.c`: reads the sensor over I2C
-- `src/`: logic with no NXP code in it, so it can be tested on a Mac
-- `tests/`: unit tests for `src/`
+- `platform.c`: I2C and delays, using the NXP SDK
+- `src/`: device drivers and formatting with no NXP code, so they run on a Mac
+- `tests/`: unit tests for `src/`, with a simulated I2C bus
 - `prj.conf`: turn SDK components on or off
 - `frdmrw612/`: board, clock and pin setup (copied from the SDK's `hello_world`)
 

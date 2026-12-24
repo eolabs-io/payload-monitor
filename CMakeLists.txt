@@ -18,12 +18,23 @@ include(${board}/board_files.cmake)
 
 mcux_add_source(
     SOURCES main.c
-            temp_sensor.c
-            src/temperature.c
+            platform.c
+            src/bme280.c
+            src/format.c
+            src/ism330dhcx.c
+            src/mmc5983ma.c
+            src/openlog.c
+            src/p3t1755.c
+            src/sample.c
 )
 mcux_convert_binary(BINARY ${APPLICATION_BINARY_DIR}/${MCUX_SDK_PROJECT_NAME}.bin)
 mcux_add_config_mex_path( PATH ${board} )
 mcux_add_include(INCLUDES . src)
 
-# Give up on a silent I2C bus instead of waiting forever.
-mcux_add_macro(CC "-DI2C_RETRY_TIMES=100000U")
+# Give up on a stuck I2C bus instead of waiting forever. This is a loop count,
+# large because OpenLog holds the bus while it writes to its SD card.
+mcux_add_macro(CC "-DI2C_RETRY_TIMES=10000000U")
+
+
+# NXP's default of 1 KB is too small: building a report takes about 1.3 KB.
+mcux_add_linker_symbol(SYMBOLS "__stack_size__=4096")

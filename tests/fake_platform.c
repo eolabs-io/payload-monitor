@@ -1,0 +1,76 @@
+#include "fake_platform.h"
+
+#include <assert.h>
+#include <string.h>
+
+static fake_device_t devices[128];
+static unsigned transfers;
+static unsigned failing;
+static uint32_t elapsed;
+
+void fake_reset(void)
+{
+    memset(devices, 0, sizeof devices);
+    transfers = 0;
+    failing = 0;
+    elapsed = 0;
+}
+
+fake_device_t *fake_device(uint8_t address)
+{
+    assert(address < 128U);
+    return &devices[address];
+}
+
+void fake_fail_transfer(unsigned n) { failing = transfers + n; }
+unsigned fake_transfer_count(void) { return transfers; }
+uint32_t fake_elapsed_ms(void) { return elapsed; }
+void delay_ms(uint32_t milliseconds) { elapsed += milliseconds; }
+
+static bool transfer(uint8_t address)
+{
+    transfers++;
+    return fake_device(address)->connected && (transfers != failing);
+}
+
+bool i2c_write(uint8_t address, uint8_t reg, const uint8_t *data, size_t size)
+{
+    fake_device_t *device = fake_device(address);
+
+    assert(size <= I2C_WRITE_MAX);
+    if (!transfer(address))
+    {
+        return false;
+    }
+    device->selected = reg;
+    for (size_t i = 0; i < size; i++)
+    {
+        device->regs[(uint8_t)(reg + i)] = data[i];
+    }
+    if (device->on_write != NULL)
+    {
+        device->on_write(reg, data, size);
+    }
+    return true;
+}
+
+bool i2c_receive(uint8_t address, uint8_t *data, size_t size)
+{
+    fake_device_t *device = fake_device(address);
+
+    if (!transfer(address))
+    {
+        return false;
+    }
+    for (size_t i = 0; i < size; i++)
+    {
+        data[i] = device->regs[(uint8_t)(device->selected + i)];
+    }
+    return true;
+}
+
+bool i2c_read(uint8_t address, uint8_t reg, uint8_t *data, size_t size)
+{
+    fake_device(address)->selected = reg;
+    return i2c_receive(address, data, size);
+}
