@@ -30,7 +30,8 @@ typedef struct
     int32_t mt104_millipercent;
 } tt102_pt103_mt104_reading_t;
 
-/* SparkFun SEN-15440. Starts the sensor if needed, then measures. Returns
+/* TT-102 air temperature, PT-103 air pressure and MT-104 moisture / humidity:
+ * the BME280 on SparkFun SEN-15440. Starts the sensor if needed, then measures. Returns
  * false, leaving *reading unchanged, if it does not answer or the result is
  * outside what the sensor can measure. The next call starts it again. */
 bool tt102_pt103_mt104_read(tt102_pt103_mt104_t *sensor, tt102_pt103_mt104_reading_t *reading);

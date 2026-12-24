@@ -8,13 +8,15 @@ and appends a row to `STARFALL.CSV` on the OpenLog's microSD card.
 
 All share one I2C bus: FLEXCOMM2, SDA on GPIO_16, SCL on GPIO_17, 3.3 V.
 
-| Device | Measures | Address |
-|---|---|---|
-| P3T1755 (on the board) | temperature | `0x48` |
-| BME280, SparkFun SEN-15440 | temperature, pressure, humidity | `0x77` |
-| ISM330DHCX, SparkFun SEN-19895 | acceleration, rotation | `0x6B` |
-| MMC5983MA, SparkFun SEN-19895 | magnetic field | `0x30` |
-| Qwiic OpenLog, SparkFun DEV-15164 | (logs to microSD) | `0x2A` |
+| Tags | Device | Measures | Address |
+|---|---|---|---|
+| `TT-101` | P3T1755 (on the board) | temperature | `0x48` |
+| `TT-102`, `PT-103`, `MT-104` | BME280, SparkFun SEN-15440 | temperature, pressure, humidity | `0x77` |
+| `VT-105`, `ST-106` | ISM330DHCX, SparkFun SEN-19895 | acceleration, rotation | `0x6B` |
+| `XT-107` | MMC5983MA, SparkFun SEN-19895 | magnetic field | `0x30` |
+| `UR-108` | Qwiic OpenLog, SparkFun DEV-15164 | (logs to microSD) | `0x2A` |
+
+[TAGS.md](TAGS.md) is the legend: what the tags mean, their units, and the wiring.
 
 These are the default addresses; changing a jumper on a board changes them. A
 missing device is reported and tried again every second.
@@ -45,6 +47,7 @@ next sync.
 - `platform.c`: I2C and delays, using the NXP SDK
 - `network_time.c`: Wi-Fi and time server requests
 - `src/`: device drivers and formatting with no NXP code, so they run on a Mac
+- `TAGS.md`, `docs/legend.svg`: the tag legend
 - `tests/`: unit tests for `src/`, with a simulated I2C bus
 - `prj.conf`: turn SDK components on or off
 - `frdmrw612/`: board, clock and pin setup (copied from the SDK)

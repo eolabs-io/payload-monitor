@@ -1,6 +1,7 @@
 #include "sample.h"
 #include "unity.h"
 
+#include <stdio.h>
 #include <string.h>
 
 void setUp(void) {}
@@ -11,7 +12,7 @@ static const sample_t full = {
     .has_utc = true, .utc_ms = 1798135401007LL, .utc_age_s = 42,
     .has_tt101 = true, .tt101_millicelsius = 23437,
     .has_tt102_pt103_mt104 = true, .tt102_pt103_mt104 = {-1250, 100653, 54997},
-    .has_vt105_st106 = true, .vt105_st106 = {{12, -5, 1001}, {100, -200, 50}},
+    .has_vt105_st106 = true, .vt105_st106 = {{118, -49, 9806}, {100, -200, 50}},
     .has_xt107 = true, .xt107_nanotesla = {20006, -10012, 43},
 };
 static const sample_t empty = {.uptime_ms = 5};
@@ -42,7 +43,8 @@ static int count(const char *text, char wanted)
 
 static void test_csv_has_every_reading(void)
 {
-    TEST_ASSERT_EQUAL_STRING("61000,1798135401007,42,23437,-1250,100653,54997,12,-5,1001,100,-200,50,20006,-10012,43\r\n",
+    TEST_ASSERT_EQUAL_STRING("61000,1798135401007,42,23.437,-1.250,1.00653,54.997,"
+                             "0.118,-0.049,9.806,0.100,-0.200,0.050,20.006,-10.012,0.043\r\n",
                              csv(&full));
 }
 
@@ -60,22 +62,26 @@ static void test_csv_rows_line_up_with_the_header(void)
 static void test_report_shows_every_reading(void)
 {
     TEST_ASSERT_EQUAL_STRING("Time      2026-12-24 18:03:21.007 UTC\r\n"
-                             "Board     23.4 C\r\n"
-                             "Air       -1.3 C, 1006.5 hPa, 55.0 %RH\r\n"
-                             "Accel     12, -5, 1001 mg\r\n"
-                             "Gyro      0.1, -0.2, 0.1 deg/s\r\n"
-                             "Magnetic  20.0, -10.0, 0.0 uT\r\n",
+                             "TT-101    23.4 degC\r\n"
+                             "TT-102    -1.3 degC\r\n"
+                             "PT-103    1.0065 bar\r\n"
+                             "MT-104    55.0 %RH\r\n"
+                             "VT-105    0.12, -0.05, 9.81 m/s2\r\n"
+                             "ST-106    0.1, -0.2, 0.1 deg/s\r\n"
+                             "XT-107    20.0, -10.0, 0.0 uT\r\n",
                              report(&full));
 }
 
 static void test_report_names_missing_sensors(void)
 {
     TEST_ASSERT_EQUAL_STRING("Time      not set\r\n"
-                             "Board     no reading\r\n"
-                             "Air       no reading\r\n"
-                             "Accel     no reading\r\n"
-                             "Gyro      no reading\r\n"
-                             "Magnetic  no reading\r\n",
+                             "TT-101    no reading\r\n"
+                             "TT-102    no reading\r\n"
+                             "PT-103    no reading\r\n"
+                             "MT-104    no reading\r\n"
+                             "VT-105    no reading\r\n"
+                             "ST-106    no reading\r\n"
+                             "XT-107    no reading\r\n",
                              report(&empty));
 }
 
@@ -95,6 +101,26 @@ static void test_the_widest_values_fit(void)
     TEST_ASSERT_EQUAL_STRING("uT\r\n", strstr(report(&sample), "uT"));
 }
 
+/* Every tag in the log must be explained in the legend. */
+static void test_the_legend_explains_every_logged_tag(void)
+{
+    static char legend[16384];
+    char tag[] = "| `XX-000` |";
+    FILE *file = fopen("TAGS.md", "r");
+    int tags = 0;
+
+    TEST_ASSERT_TRUE(file != NULL);
+    legend[fread(legend, 1, sizeof legend - 1U, file)] = '\0';
+    (void)fclose(file);
+    for (const char *dash = strchr(SAMPLE_CSV_HEADER, '-'); dash != NULL; dash = strchr(dash + 1, '-'))
+    {
+        memcpy(&tag[3], dash - 2, 6);
+        TEST_ASSERT_TRUE(strstr(legend, tag) != NULL);
+        tags++;
+    }
+    TEST_ASSERT_EQUAL_INT32(13, tags);
+}
+
 int main(void)
 {
     UnityBegin();
@@ -104,5 +130,6 @@ int main(void)
     RUN_EXAMPLE(test_report_shows_every_reading, __LINE__);
     RUN_EXAMPLE(test_report_names_missing_sensors, __LINE__);
     RUN_EXAMPLE(test_the_widest_values_fit, __LINE__);
+    RUN_EXAMPLE(test_the_legend_explains_every_logged_tag, __LINE__);
     return UnityEnd();
 }

@@ -7,6 +7,9 @@
 #include <string.h>
 #include <time.h>
 
+/* 1 bar is 100000 Pa. */
+#define PASCALS_AS_BAR 5U
+
 static void append(sample_text_t *out, const char *format, ...)
 {
     const size_t used = strlen(out->text);
@@ -17,23 +20,19 @@ static void append(sample_text_t *out, const char *format, ...)
     va_end(arguments);
 }
 
-static void append_cell(sample_text_t *out, bool present, int32_t value)
+/* `places` is how many of the value's last digits are decimals. */
+static void append_cell(sample_text_t *out, bool present, int32_t value, unsigned places)
 {
-    if (present)
-    {
-        append(out, ",%ld", (long)value);
-    }
-    else
-    {
-        append(out, ",");
-    }
+    const decimal_text_t number = format_decimal(value, places, places);
+
+    append(out, ",%s", present ? number.text : "");
 }
 
 static void append_cells(sample_text_t *out, bool present, vector3_t value)
 {
-    append_cell(out, present, value.x);
-    append_cell(out, present, value.y);
-    append_cell(out, present, value.z);
+    append_cell(out, present, value.x, 3U);
+    append_cell(out, present, value.y, 3U);
+    append_cell(out, present, value.z, 3U);
 }
 
 /* In two parts because the board's C library cannot print 64-bit numbers. */
@@ -56,38 +55,37 @@ sample_text_t sample_to_csv(const sample_t *sample)
 
     append(&out, "%lu", (unsigned long)sample->uptime_ms);
     append_utc_cells(&out, sample);
-    append_cell(&out, sample->has_tt101, sample->tt101_millicelsius);
-    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.tt102_millicelsius);
-    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.pt103_pascals);
-    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.mt104_millipercent);
-    append_cells(&out, sample->has_vt105_st106, sample->vt105_st106.vt105_mg);
+    append_cell(&out, sample->has_tt101, sample->tt101_millicelsius, 3U);
+    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.tt102_millicelsius, 3U);
+    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.pt103_pascals, PASCALS_AS_BAR);
+    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.mt104_millipercent, 3U);
+    append_cells(&out, sample->has_vt105_st106, sample->vt105_st106.vt105_mm_per_s2);
     append_cells(&out, sample->has_vt105_st106, sample->vt105_st106.st106_mdps);
     append_cells(&out, sample->has_xt107, sample->xt107_nanotesla);
     append(&out, "\r\n");
     return out;
 }
 
-static void append_thousandths(sample_text_t *out, int32_t value, const char *suffix)
+/* One line: the tag, then the reading or that there is none. */
+static void report(sample_text_t *out, const char *tag, bool present, decimal_text_t reading, const char *unit)
 {
-    const thousandths_text_t number = format_thousandths(value);
-
-    append(out, "%s%s", number.text, suffix);
+    append(out, "%-10s%s%s\r\n", tag, present ? reading.text : "no reading", present ? unit : "");
 }
 
-/* Start a line with the sensor's name. Returns whether there is more to add. */
-static bool begin_line(sample_text_t *out, const char *name, bool present)
+static void report_vector(sample_text_t *out, const char *tag, bool present, vector3_t value, unsigned shown,
+                          const char *unit)
 {
-    append(out, "%-10s%s", name, present ? "" : "no reading\r\n");
-    return present;
-}
+    const decimal_text_t x = format_decimal(value.x, 3U, shown);
+    const decimal_text_t y = format_decimal(value.y, 3U, shown);
+    const decimal_text_t z = format_decimal(value.z, 3U, shown);
 
-static void report_vector(sample_text_t *out, const char *name, bool present, vector3_t value, const char *suffix)
-{
-    if (begin_line(out, name, present))
+    if (present)
     {
-        append_thousandths(out, value.x, ", ");
-        append_thousandths(out, value.y, ", ");
-        append_thousandths(out, value.z, suffix);
+        append(out, "%-10s%s, %s, %s%s\r\n", tag, x.text, y.text, z.text, unit);
+    }
+    else
+    {
+        append(out, "%-10sno reading\r\n", tag);
     }
 }
 
@@ -109,25 +107,18 @@ static void report_time(sample_text_t *out, const sample_t *sample)
 
 sample_text_t sample_to_report(const sample_t *sample)
 {
-    const vector3_t acceleration = sample->vt105_st106.vt105_mg;
-    sample_text_t out = {{0}};
+    const tt102_pt103_mt104_reading_t *air = &sample->tt102_pt103_mt104;
+    const bool has_air                     = sample->has_tt102_pt103_mt104;
+    const bool has_motion                  = sample->has_vt105_st106;
+    sample_text_t out                      = {{0}};
 
     report_time(&out, sample);
-    if (begin_line(&out, "Board", sample->has_tt101))
-    {
-        append_thousandths(&out, sample->tt101_millicelsius, " C\r\n");
-    }
-    if (begin_line(&out, "Air", sample->has_tt102_pt103_mt104))
-    {
-        append_thousandths(&out, sample->tt102_pt103_mt104.tt102_millicelsius, " C, ");
-        append_thousandths(&out, sample->tt102_pt103_mt104.pt103_pascals * 10, " hPa, "); /* 1 hPa is 100 Pa */
-        append_thousandths(&out, sample->tt102_pt103_mt104.mt104_millipercent, " %RH\r\n");
-    }
-    if (begin_line(&out, "Accel", sample->has_vt105_st106))
-    {
-        append(&out, "%ld, %ld, %ld mg\r\n", (long)acceleration.x, (long)acceleration.y, (long)acceleration.z);
-    }
-    report_vector(&out, "Gyro", sample->has_vt105_st106, sample->vt105_st106.st106_mdps, " deg/s\r\n");
-    report_vector(&out, "Magnetic", sample->has_xt107, sample->xt107_nanotesla, " uT\r\n");
+    report(&out, "TT-101", sample->has_tt101, format_decimal(sample->tt101_millicelsius, 3U, 1U), " degC");
+    report(&out, "TT-102", has_air, format_decimal(air->tt102_millicelsius, 3U, 1U), " degC");
+    report(&out, "PT-103", has_air, format_decimal(air->pt103_pascals, PASCALS_AS_BAR, 4U), " bar");
+    report(&out, "MT-104", has_air, format_decimal(air->mt104_millipercent, 3U, 1U), " %RH");
+    report_vector(&out, "VT-105", has_motion, sample->vt105_st106.vt105_mm_per_s2, 2U, " m/s2");
+    report_vector(&out, "ST-106", has_motion, sample->vt105_st106.st106_mdps, 1U, " deg/s");
+    report_vector(&out, "XT-107", sample->has_xt107, sample->xt107_nanotesla, 1U, " uT");
     return out;
 }

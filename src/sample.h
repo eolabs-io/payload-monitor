@@ -25,11 +25,13 @@ typedef struct
     vector3_t xt107_nanotesla;
 } sample_t;
 
+/* Tags are explained in TAGS.md. */
 #define SAMPLE_CSV_HEADER                                          \
-    "uptime_ms,utc_ms,utc_age_s,"                              \
-    "board_mC,air_mC,pressure_Pa,humidity_mpct,"                   \
-    "accel_x_mg,accel_y_mg,accel_z_mg,gyro_x_mdps,gyro_y_mdps,"    \
-    "gyro_z_mdps,mag_x_nT,mag_y_nT,mag_z_nT\r\n"
+    "uptime_ms,utc_ms,utc_age_s,"                                  \
+    "TT-101_degC,TT-102_degC,PT-103_bar,MT-104_%RH,"               \
+    "VT-105X_m/s2,VT-105Y_m/s2,VT-105Z_m/s2,"                      \
+    "ST-106X_deg/s,ST-106Y_deg/s,ST-106Z_deg/s,"                   \
+    "XT-107X_uT,XT-107Y_uT,XT-107Z_uT\r\n"
 
 #define SAMPLE_TEXT_SIZE 384U
 

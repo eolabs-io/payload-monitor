@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" font-family="Helvetica, Arial, sans-serif" fill="#111" stroke-width="1.5"><rect width="960" height="640" fill="#fff"/><g stroke="#111">
+<circle cx="80" cy="105" r="34" fill="none"/>
+<circle cx="194" cy="105" r="34" fill="none"/>
+<circle cx="308" cy="105" r="34" fill="none"/>
+<circle cx="422" cy="105" r="34" fill="none"/>
+<circle cx="536" cy="105" r="34" fill="none"/>
+<circle cx="650" cy="105" r="34" fill="none"/>
+<circle cx="764" cy="105" r="34" fill="none"/>
+<circle cx="878" cy="105" r="34" fill="none"/>
+<rect x="40" y="360" width="250" height="190" fill="none"/>
+<rect x="420" y="360" width="140" height="120" fill="none"/>
+<rect x="600" y="360" width="140" height="120" fill="none"/>
+<rect x="780" y="360" width="140" height="120" fill="none"/>
+<polyline points="290,400 390,400 390,520 860,520" fill="none"/>
+<polyline points="454,480 454,520" fill="none"/>
+<circle cx="454" cy="520" r="3" fill="#111"/>
+<polyline points="634,480 634,520" fill="none"/>
+<circle cx="634" cy="520" r="3" fill="#111"/>
+<polyline points="814,480 814,520" fill="none"/>
+<circle cx="814" cy="520" r="3" fill="#111"/>
+<polyline points="290,420 372,420 372,542 872,542" fill="none"/>
+<polyline points="478,480 478,542" fill="none"/>
+<circle cx="478" cy="542" r="3" fill="#111"/>
+<polyline points="658,480 658,542" fill="none"/>
+<circle cx="658" cy="542" r="3" fill="#111"/>
+<polyline points="838,480 838,542" fill="none"/>
+<circle cx="838" cy="542" r="3" fill="#111"/>
+<polyline points="290,440 354,440 354,564 884,564" fill="none"/>
+<polyline points="502,480 502,564" fill="none"/>
+<circle cx="502" cy="564" r="3" fill="#111"/>
+<polyline points="682,480 682,564" fill="none"/>
+<circle cx="682" cy="564" r="3" fill="#111"/>
+<polyline points="862,480 862,564" fill="none"/>
+<circle cx="862" cy="564" r="3" fill="#111"/>
+<polyline points="290,460 336,460 336,586 896,586" fill="none"/>
+<polyline points="526,480 526,586" fill="none"/>
+<circle cx="526" cy="586" r="3" fill="#111"/>
+<polyline points="706,480 706,586" fill="none"/>
+<circle cx="706" cy="586" r="3" fill="#111"/>
+<polyline points="886,480 886,586" fill="none"/>
+<circle cx="886" cy="586" r="3" fill="#111"/>
+</g>
+<text x="40" y="40" font-size="16" text-anchor="start" font-weight="bold">Instrument tags (ANSI/ISA-5.1): a circle is a separate instrument mounted in the field</text>
+<text x="80" y="101" font-size="17" text-anchor="middle" font-weight="bold">TT</text>
+<text x="80" y="121" font-size="15" text-anchor="middle" font-weight="normal">101</text>
+<text x="80" y="162" font-size="13" text-anchor="middle" font-weight="normal">Board</text>
+<text x="80" y="179" font-size="13" text-anchor="middle" font-weight="normal">temperature</text>
+<text x="80" y="199" font-size="13" text-anchor="middle" font-weight="normal">°C</text>
+<text x="194" y="101" font-size="17" text-anchor="middle" font-weight="bold">TT</text>
+<text x="194" y="121" font-size="15" text-anchor="middle" font-weight="normal">102</text>
+<text x="194" y="162" font-size="13" text-anchor="middle" font-weight="normal">Air</text>
+<text x="194" y="179" font-size="13" text-anchor="middle" font-weight="normal">temperature</text>
+<text x="194" y="199" font-size="13" text-anchor="middle" font-weight="normal">°C</text>
+<text x="308" y="101" font-size="17" text-anchor="middle" font-weight="bold">PT</text>
+<text x="308" y="121" font-size="15" text-anchor="middle" font-weight="normal">103</text>
+<text x="308" y="162" font-size="13" text-anchor="middle" font-weight="normal">Air</text>
+<text x="308" y="179" font-size="13" text-anchor="middle" font-weight="normal">pressure</text>
+<text x="308" y="199" font-size="13" text-anchor="middle" font-weight="normal">bar</text>
+<text x="422" y="101" font-size="17" text-anchor="middle" font-weight="bold">MT</text>
+<text x="422" y="121" font-size="15" text-anchor="middle" font-weight="normal">104</text>
+<text x="422" y="162" font-size="13" text-anchor="middle" font-weight="normal">Moisture /</text>
+<text x="422" y="179" font-size="13" text-anchor="middle" font-weight="normal">humidity</text>
+<text x="422" y="199" font-size="13" text-anchor="middle" font-weight="normal">%RH</text>
+<text x="536" y="101" font-size="17" text-anchor="middle" font-weight="bold">VT</text>
+<text x="536" y="121" font-size="15" text-anchor="middle" font-weight="normal">105</text>
+<text x="536" y="162" font-size="13" text-anchor="middle" font-weight="normal">Acceleration</text>
+<text x="536" y="179" font-size="13" text-anchor="middle" font-weight="normal">X Y Z</text>
+<text x="536" y="199" font-size="13" text-anchor="middle" font-weight="normal">m/s²</text>
+<text x="650" y="101" font-size="17" text-anchor="middle" font-weight="bold">ST</text>
+<text x="650" y="121" font-size="15" text-anchor="middle" font-weight="normal">106</text>
+<text x="650" y="162" font-size="13" text-anchor="middle" font-weight="normal">Rotation speed</text>
+<text x="650" y="179" font-size="13" text-anchor="middle" font-weight="normal">X Y Z</text>
+<text x="650" y="199" font-size="13" text-anchor="middle" font-weight="normal">deg/s</text>
+<text x="764" y="101" font-size="17" text-anchor="middle" font-weight="bold">XT</text>
+<text x="764" y="121" font-size="15" text-anchor="middle" font-weight="normal">107</text>
+<text x="764" y="162" font-size="13" text-anchor="middle" font-weight="normal">Magnetic field</text>
+<text x="764" y="179" font-size="13" text-anchor="middle" font-weight="normal">X Y Z</text>
+<text x="764" y="199" font-size="13" text-anchor="middle" font-weight="normal">µT</text>
+<text x="878" y="101" font-size="17" text-anchor="middle" font-weight="bold">UR</text>
+<text x="878" y="121" font-size="15" text-anchor="middle" font-weight="normal">108</text>
+<text x="878" y="162" font-size="13" text-anchor="middle" font-weight="normal">Data</text>
+<text x="878" y="179" font-size="13" text-anchor="middle" font-weight="normal">recorder</text>
+<text x="878" y="199" font-size="13" text-anchor="middle" font-weight="normal"></text>
+<text x="40" y="250" font-size="13" text-anchor="start" font-weight="normal">M = moisture / humidity; P = pressure; S = speed; T = temperature; U = several variables; V = vibration, motion; X = unclassified</text>
+<text x="40" y="272" font-size="13" text-anchor="start" font-weight="normal">Second letter: T = transmitter; R = recorder</text>
+<text x="40" y="325" font-size="16" text-anchor="start" font-weight="bold">Wiring (IEEE 315 designators: A is an assembly)</text>
+<text x="52" y="384" font-size="17" text-anchor="start" font-weight="bold">A1</text>
+<text x="52" y="510" font-size="13" text-anchor="start" font-weight="normal">NXP FRDM-RW612</text>
+<text x="52" y="530" font-size="13" text-anchor="start" font-weight="normal">TT-101 (0x48)</text>
+<text x="490.0" y="386" font-size="17" text-anchor="middle" font-weight="bold">A2</text>
+<text x="490.0" y="410" font-size="12" text-anchor="middle" font-weight="normal">SEN-15440</text>
+<text x="490.0" y="428" font-size="12" text-anchor="middle" font-weight="normal">TT-102, PT-103,</text>
+<text x="490.0" y="446" font-size="12" text-anchor="middle" font-weight="normal">MT-104 (0x77)</text>
+<text x="670.0" y="386" font-size="17" text-anchor="middle" font-weight="bold">A3</text>
+<text x="670.0" y="410" font-size="12" text-anchor="middle" font-weight="normal">SEN-19895</text>
+<text x="670.0" y="428" font-size="12" text-anchor="middle" font-weight="normal">VT-105, ST-106 (0x6B)</text>
+<text x="670.0" y="446" font-size="12" text-anchor="middle" font-weight="normal">XT-107 (0x30)</text>
+<text x="850.0" y="386" font-size="17" text-anchor="middle" font-weight="bold">A4</text>
+<text x="850.0" y="410" font-size="12" text-anchor="middle" font-weight="normal">DEV-15164</text>
+<text x="850.0" y="428" font-size="12" text-anchor="middle" font-weight="normal">UR-108 (0x2A)</text>
+<text x="282" y="405" font-size="13" text-anchor="end" font-weight="normal">3.3 V</text>
+<text x="282" y="425" font-size="13" text-anchor="end" font-weight="normal">GND</text>
+<text x="282" y="445" font-size="13" text-anchor="end" font-weight="normal">SDA  GPIO_16</text>
+<text x="282" y="465" font-size="13" text-anchor="end" font-weight="normal">SCL  GPIO_17</text>
+<text x="905" y="525" font-size="12" text-anchor="start" font-weight="normal">3.3 V</text>
+<text x="905" y="547" font-size="12" text-anchor="start" font-weight="normal">GND</text>
+<text x="905" y="569" font-size="12" text-anchor="start" font-weight="normal">SDA</text>
+<text x="905" y="591" font-size="12" text-anchor="start" font-weight="normal">SCL</text>
+<text x="40" y="622" font-size="13" text-anchor="start" font-weight="normal">A dot is a connection. Boards share one I2C bus; Qwiic cables carry all four wires.</text>
+</svg>

@@ -29,9 +29,9 @@ static void test_converts_motion(void)
     TEST_ASSERT_EQUAL_INT32(35, reading.st106_mdps.x);
     TEST_ASSERT_EQUAL_INT32(-35, reading.st106_mdps.y);
     TEST_ASSERT_EQUAL_INT32(-573440, reading.st106_mdps.z);
-    TEST_ASSERT_EQUAL_INT32(1000, reading.vt105_mg.x);
-    TEST_ASSERT_EQUAL_INT32(-1000, reading.vt105_mg.y);
-    TEST_ASSERT_EQUAL_INT32(3997, reading.vt105_mg.z);
+    TEST_ASSERT_EQUAL_INT32(9806, reading.vt105_mm_per_s2.x);
+    TEST_ASSERT_EQUAL_INT32(-9806, reading.vt105_mm_per_s2.y);
+    TEST_ASSERT_EQUAL_INT32(39202, reading.vt105_mm_per_s2.z);
 }
 
 static void test_configures_the_sensor(void)
@@ -72,10 +72,10 @@ static void test_recovers_from_a_failure_at_any_step(void)
         setUp();
         fake_fail_transfer(step);
         TEST_ASSERT_FALSE(vt105_st106_read(&sensor, &reading));
-        TEST_ASSERT_EQUAL_INT32(7, reading.vt105_mg.x);
+        TEST_ASSERT_EQUAL_INT32(7, reading.vt105_mm_per_s2.x);
         TEST_ASSERT_EQUAL_INT32(7, reading.st106_mdps.z);
         TEST_ASSERT_TRUE(vt105_st106_read(&sensor, &reading));
-        TEST_ASSERT_EQUAL_INT32(1000, reading.vt105_mg.x);
+        TEST_ASSERT_EQUAL_INT32(9806, reading.vt105_mm_per_s2.x);
     }
 }
 

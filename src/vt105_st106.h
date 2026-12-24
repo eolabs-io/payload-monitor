@@ -13,11 +13,12 @@ typedef struct
 
 typedef struct
 {
-    vector3_t vt105_mg;   /* thousandths of 1 g, up to +/-4 g */
-    vector3_t st106_mdps;     /* thousandths of a degree/s, up to +/-500 */
+    vector3_t vt105_mm_per_s2; /* up to +/-39.2 m/s2 (4 g) */
+    vector3_t st106_mdps;      /* thousandths of a degree/s, up to +/-500 */
 } vt105_st106_reading_t;
 
-/* Accelerometer and gyroscope on SparkFun SEN-19895. Starts the sensor if
+/* VT-105 acceleration and ST-106 rotation: the ISM330DHCX on SparkFun
+ * SEN-19895. Starts the sensor if
  * needed. Returns false, leaving *reading unchanged, if it does not answer. */
 bool vt105_st106_read(vt105_st106_t *sensor, vt105_st106_reading_t *reading);
 

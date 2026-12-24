@@ -62,8 +62,8 @@ static bool measure(vt105_st106_reading_t *reading)
     {
         return false;
     }
-    reading->st106_mdps = scale(&raw[0], 35, 2);         /* 17.5 mdps per count */
-    reading->vt105_mg = scale(&raw[6], 122, 1000);   /* 0.122 mg per count */
+    reading->st106_mdps = scale(&raw[0], 35, 2);              /* 17.5 mdps per count */
+    reading->vt105_mm_per_s2 = scale(&raw[6], 11964, 10000); /* 0.122 mg, 1.1964 mm/s2, per count */
     return true;
 }
 
