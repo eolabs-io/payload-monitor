@@ -13,17 +13,24 @@ cd "$app"
 # Unity is NXP's copy, so its own warnings are not ours to fix.
 cc -std=c99 -w -c "$unity/unity.c" -o "$out/unity.o"
 
-failed=0
+# Each test writes its results to a file, so they can all run at once.
+run_test() {
+    cc -std=c99 -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+        -fprofile-instr-generate -fcoverage-mapping -Isrc -isystem "$unity" \
+        src/*.c tests/fake_platform.c "tests/$1.c" "$out/unity.o" -o "$out/$1" &&
+        LLVM_PROFILE_FILE="$out/$1.profraw" "$out/$1" && touch "$out/$1.passed"
+}
 objects=
 for test in tests/test_*.c; do
     name=$(basename "$test" .c)
-    cc -std=c99 -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-        -fprofile-instr-generate -fcoverage-mapping -Isrc -isystem "$unity" \
-        src/*.c tests/fake_platform.c "$test" "$out/unity.o" -o "$out/$name"
-    LLVM_PROFILE_FILE="$out/$name.profraw" "$out/$name" || failed=1
+    run_test "$name" >"$out/$name.log" 2>&1 &
     objects="${objects:+$objects -object }build-tests/$name"
 done
-[ "$failed" -eq 0 ] || { echo "TESTS FAILED"; exit 1; }
+wait
+cat "$out"/*.log
+for test in tests/test_*.c; do
+    [ -f "$out/$(basename "$test" .c).passed" ] || { echo "TESTS FAILED"; exit 1; }
+done
 
 xcrun llvm-profdata merge "$out"/*.profraw -o "$out/tests.profdata"
 # $objects is a list of arguments, so it must be split.

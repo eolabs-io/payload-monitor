@@ -1,6 +1,8 @@
 #include "format.h"
 
+#include <stdarg.h>
 #include <stdio.h>
+#include <string.h>
 
 static uint32_t power_of_10(unsigned exponent)
 {
@@ -27,4 +29,14 @@ decimal_text_t format_decimal(int32_t value, unsigned places, unsigned shown)
     (void)snprintf(result.text, sizeof result.text, "%s%lu.%0*lu", sign, (unsigned long)(rounded / one), (int)shown,
                    (unsigned long)(rounded % one));
     return result;
+}
+
+void append_text(char *text, size_t size, const char *format, ...)
+{
+    const size_t used = strlen(text);
+    va_list arguments;
+
+    va_start(arguments, format);
+    (void)vsnprintf(&text[used], size - used, format, arguments);
+    va_end(arguments);
 }

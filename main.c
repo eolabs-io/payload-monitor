@@ -26,7 +26,7 @@ static sample_t take_sample(void)
     const utc_clock_t clock = network_time_clock();
     const int64_t now_ms    = uptime_ms();
     sample_t sample         = {
-        .uptime_ms = (uint32_t)now_ms,
+        .uptime_ms = now_ms,
         .has_utc   = clock.has_utc,
         .utc_ms    = utc_from_uptime(&clock, now_ms),
         .utc_age_s = (uint32_t)((now_ms - clock.synced_ms) / 1000),

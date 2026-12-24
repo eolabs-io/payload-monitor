@@ -53,6 +53,17 @@ static void test_formats_the_widest_values(void)
     assert_text("2147483.6", INT32_MAX, 3, 1);
 }
 
+static void test_appending_stops_at_the_end_of_the_buffer(void)
+{
+    char text[] = "abc\0....#"; /* 8 bytes to use, then a guard */
+
+    append_text(text, 8U, "%d", 45);
+    TEST_ASSERT_EQUAL_STRING("abc45", text);
+    append_text(text, 8U, "%s", "6789");
+    TEST_ASSERT_EQUAL_STRING("abc4567", text);
+    TEST_ASSERT_EQUAL_INT32('#', text[8]);
+}
+
 int main(void)
 {
     UnityBegin();
@@ -62,5 +73,6 @@ int main(void)
     RUN_EXAMPLE(test_keeps_the_sign_between_zero_and_minus_one, __LINE__);
     RUN_EXAMPLE(test_never_shows_minus_zero, __LINE__);
     RUN_EXAMPLE(test_formats_the_widest_values, __LINE__);
+    RUN_EXAMPLE(test_appending_stops_at_the_end_of_the_buffer, __LINE__);
     return UnityEnd();
 }

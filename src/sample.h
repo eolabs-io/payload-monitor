@@ -11,7 +11,7 @@
 /* One round of readings. A value is meaningful only if its has_ flag is set. */
 typedef struct
 {
-    uint32_t uptime_ms;
+    int64_t uptime_ms;
     bool has_utc;
     int64_t utc_ms;     /* since 1970 */
     uint32_t utc_age_s; /* since the clock was last synced; it drifts between */
@@ -25,13 +25,28 @@ typedef struct
     vector3_t xt107_nanotesla;
 } sample_t;
 
-/* Tags are explained in TAGS.md. */
-#define SAMPLE_CSV_HEADER                                          \
-    "uptime_ms,utc_ms,utc_age_s,"                                  \
-    "TT-101_degC,TT-102_degC,PT-103_bar,MT-104_%RH,"               \
-    "VT-105X_m/s2,VT-105Y_m/s2,VT-105Z_m/s2,"                      \
-    "ST-106X_deg/s,ST-106Y_deg/s,ST-106Z_deg/s,"                   \
-    "XT-107X_uT,XT-107Y_uT,XT-107Z_uT\r\n"
+/* Every reading we record: name, whether it is present, value, and how many of
+ * the value's last digits are decimals. Tags are explained in TAGS.md. */
+#define SAMPLE_READINGS(X)                                                                  \
+    X("TT-101_degC", has_tt101, tt101_millicelsius, 3U)                                     \
+    X("TT-102_degC", has_tt102_pt103_mt104, tt102_pt103_mt104.tt102_millicelsius, 3U)       \
+    X("PT-103_bar", has_tt102_pt103_mt104, tt102_pt103_mt104.pt103_pascals, PASCALS_AS_BAR) \
+    X("MT-104_%RH", has_tt102_pt103_mt104, tt102_pt103_mt104.mt104_millipercent, 3U)        \
+    X("VT-105X_m/s2", has_vt105_st106, vt105_st106.vt105_mm_per_s2.x, 3U)                   \
+    X("VT-105Y_m/s2", has_vt105_st106, vt105_st106.vt105_mm_per_s2.y, 3U)                   \
+    X("VT-105Z_m/s2", has_vt105_st106, vt105_st106.vt105_mm_per_s2.z, 3U)                   \
+    X("ST-106X_deg/s", has_vt105_st106, vt105_st106.st106_mdps.x, 3U)                       \
+    X("ST-106Y_deg/s", has_vt105_st106, vt105_st106.st106_mdps.y, 3U)                       \
+    X("ST-106Z_deg/s", has_vt105_st106, vt105_st106.st106_mdps.z, 3U)                       \
+    X("XT-107X_uT", has_xt107, xt107_nanotesla.x, 3U)                                       \
+    X("XT-107Y_uT", has_xt107, xt107_nanotesla.y, 3U)                                       \
+    X("XT-107Z_uT", has_xt107, xt107_nanotesla.z, 3U)
+
+/* 1 bar is 100000 Pa. */
+#define PASCALS_AS_BAR 5U
+
+#define SAMPLE_CSV_NAME(name, present, value, places) "," name
+#define SAMPLE_CSV_HEADER "uptime_ms,utc_ms,utc_age_s" SAMPLE_READINGS(SAMPLE_CSV_NAME) "\r\n"
 
 #define SAMPLE_TEXT_SIZE 384U
 

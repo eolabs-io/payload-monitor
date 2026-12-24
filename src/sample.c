@@ -2,23 +2,9 @@
 
 #include "format.h"
 
-#include <stdarg.h>
-#include <stdio.h>
-#include <string.h>
 #include <time.h>
 
-/* 1 bar is 100000 Pa. */
-#define PASCALS_AS_BAR 5U
-
-static void append(sample_text_t *out, const char *format, ...)
-{
-    const size_t used = strlen(out->text);
-    va_list arguments;
-
-    va_start(arguments, format);
-    (void)vsnprintf(&out->text[used], sizeof out->text - used, format, arguments);
-    va_end(arguments);
-}
+#define append(out, ...) append_text((out)->text, sizeof (out)->text, __VA_ARGS__)
 
 /* `places` is how many of the value's last digits are decimals. */
 static void append_cell(sample_text_t *out, bool present, int32_t value, unsigned places)
@@ -26,13 +12,6 @@ static void append_cell(sample_text_t *out, bool present, int32_t value, unsigne
     const decimal_text_t number = format_decimal(value, places, places);
 
     append(out, ",%s", present ? number.text : "");
-}
-
-static void append_cells(sample_text_t *out, bool present, vector3_t value)
-{
-    append_cell(out, present, value.x, 3U);
-    append_cell(out, present, value.y, 3U);
-    append_cell(out, present, value.z, 3U);
 }
 
 /* In two parts because the board's C library cannot print 64-bit numbers. */
@@ -53,15 +32,10 @@ sample_text_t sample_to_csv(const sample_t *sample)
 {
     sample_text_t out = {{0}};
 
-    append(&out, "%lu", (unsigned long)sample->uptime_ms);
+    append(&out, "%lu", (unsigned long)(uint32_t)sample->uptime_ms);
     append_utc_cells(&out, sample);
-    append_cell(&out, sample->has_tt101, sample->tt101_millicelsius, 3U);
-    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.tt102_millicelsius, 3U);
-    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.pt103_pascals, PASCALS_AS_BAR);
-    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.mt104_millipercent, 3U);
-    append_cells(&out, sample->has_vt105_st106, sample->vt105_st106.vt105_mm_per_s2);
-    append_cells(&out, sample->has_vt105_st106, sample->vt105_st106.st106_mdps);
-    append_cells(&out, sample->has_xt107, sample->xt107_nanotesla);
+#define APPEND_CELL(name, present, value, places) append_cell(&out, sample->present, sample->value, places);
+    SAMPLE_READINGS(APPEND_CELL)
     append(&out, "\r\n");
     return out;
 }
