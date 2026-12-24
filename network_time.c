@@ -1,31 +1,21 @@
 #include "network_time.h"
 
 #include "FreeRTOS.h"
+#include "board_network.h"
 #include "lwip/netdb.h"
 #include "lwip/sockets.h"
+#include "network.h"
 #include "task.h"
-#include "wpl.h"
-
-/* Your network's name and password. The file is ignored by git. */
-#if __has_include("wifi_credentials.h")
-#include "wifi_credentials.h"
-#endif
-#ifndef WIFI_SSID
-#define WIFI_SSID     ""
-#define WIFI_PASSWORD ""
-#endif
-#ifndef NTP_SERVER
-#define NTP_SERVER "pool.ntp.org"
-#endif
-
-#define NETWORK "starfall"
+#include "time_sync.h"
+#include "wifi_settings.h"
 
 #define REPLY_TIMEOUT_MS 2000
 /* The clock may drift by about 1 ms a minute, so sync well within the hour. */
 #define SYNC_INTERVAL_MS 600000U
 #define RETRY_INTERVAL_MS 30000U
-/* Failures in a row before joining the network afresh. */
-#define FAILURES_BEFORE_REJOIN 5U
+/* How long the wired port gets at power-up before Wi-Fi is tried. */
+#define WIRED_START_MS 10000U
+#define POLL_MS        500U
 
 static utc_clock_t shared_clock;
 static const char *volatile status = "starting";
@@ -79,7 +69,7 @@ static bool ask(int server)
     return true;
 }
 
-static bool sync(void)
+bool network_ask_time(void)
 {
     const struct addrinfo wanted = {.ai_family = AF_INET, .ai_socktype = SOCK_DGRAM};
     const struct timeval timeout = {.tv_sec = REPLY_TIMEOUT_MS / 1000};
@@ -103,66 +93,45 @@ static bool sync(void)
     return synced;
 }
 
-static void on_link_change(bool connected)
+static void wait_for_wired(void)
 {
-    (void)connected; /* the driver reconnects; failed syncs show if it cannot */
-}
-
-static bool start_wifi(void)
-{
-    return (WPL_Init() == WPLRET_SUCCESS) && (WPL_Start(on_link_change) == WPLRET_SUCCESS) &&
-           (WPL_AddNetwork(WIFI_SSID, WIFI_PASSWORD, NETWORK) == WPLRET_SUCCESS);
-}
-
-static void join(void)
-{
-    status = "joining Wi-Fi";
-    while (WPL_Join(NETWORK) != WPLRET_SUCCESS)
+    for (uint32_t waited = 0; (waited < WIRED_START_MS) && !network_wired_ready(); waited += POLL_MS)
     {
-        status = "cannot join Wi-Fi, retrying";
+        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+    }
+}
+
+/* Until the next sync is due, or sooner if the wired port comes or goes. */
+static void wait_for_next(uint32_t interval_ms, bool wired_was_ready)
+{
+    uint32_t waited = 0;
+
+    do
+    {
         vTaskDelay(pdMS_TO_TICKS(RETRY_INTERVAL_MS));
-    }
-    status = "on Wi-Fi, asking for the time";
-}
-
-static void keep_synced(void)
-{
-    uint32_t failures = 0;
-
-    while (failures < FAILURES_BEFORE_REJOIN)
-    {
-        if (sync())
-        {
-            failures = 0;
-            status   = "time synced";
-            vTaskDelay(pdMS_TO_TICKS(SYNC_INTERVAL_MS));
-        }
-        else
-        {
-            failures++;
-            status = "no good answer from the time server, retrying";
-            vTaskDelay(pdMS_TO_TICKS(RETRY_INTERVAL_MS));
-        }
-    }
+        waited += RETRY_INTERVAL_MS;
+    } while ((waited < interval_ms) && (network_wired_ready() == wired_was_ready));
 }
 
 void network_time_task(void *unused)
 {
     (void)unused;
-    if (sizeof WIFI_SSID == 1U)
-    {
-        status = "no Wi-Fi name set, see README";
-        vTaskDelete(NULL);
-    }
-    if (!start_wifi())
-    {
-        status = "Wi-Fi did not start, check the name and password";
-        vTaskDelete(NULL);
-    }
+    network_start();
+    wait_for_wired();
     for (;;)
     {
-        join();
-        keep_synced();
-        (void)WPL_Leave();
+        const bool wired_ready   = network_wired_ready();
+        const time_sync_t result = time_sync();
+
+        if (result == TIME_NOT_SYNCED)
+        {
+            status = "no good answer from the time server, retrying";
+            wait_for_next(RETRY_INTERVAL_MS, wired_ready);
+        }
+        else
+        {
+            status = (result == TIME_SYNCED_WIRED) ? "time synced over the wired port" : "time synced over Wi-Fi";
+            wait_for_next(SYNC_INTERVAL_MS, wired_ready);
+        }
     }
 }

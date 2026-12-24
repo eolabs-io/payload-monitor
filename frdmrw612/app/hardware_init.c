@@ -19,6 +19,9 @@ void BOARD_InitHardware(void)
     if (BOARD_IS_XIP())
     {
         BOARD_BootClockLPR();
+        /* BOARD_BootClockLPR turns off the clock the wired port needs. */
+        CLOCK_InitTddrRefClk(kCLOCK_TddrFlexspiDiv10);
+        CLOCK_EnableClock(kCLOCK_TddrMciEnetClk);
         CLOCK_EnableClock(kCLOCK_Otp);
         CLOCK_EnableClock(kCLOCK_Els);
         CLOCK_EnableClock(kCLOCK_ElsApb);

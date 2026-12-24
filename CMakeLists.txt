@@ -18,11 +18,14 @@ include(${board}/board_files.cmake)
 
 mcux_add_source(
     SOURCES main.c
+            network.c
             network_time.c
             platform.c
+            wired_port.c
             src/format.c
             src/ntp.c
             src/sample.c
+            src/time_sync.c
             src/tt101.c
             src/tt102_pt103_mt104.c
             src/ur108.c
@@ -31,7 +34,7 @@ mcux_add_source(
 )
 mcux_convert_binary(BINARY ${APPLICATION_BINARY_DIR}/${MCUX_SDK_PROJECT_NAME}.bin)
 mcux_add_config_mex_path( PATH ${board} )
-mcux_add_include(INCLUDES . src)
+mcux_add_include(INCLUDES . src config)
 
 # Give up on a stuck I2C bus instead of waiting forever. This is a loop count,
 # large because OpenLog holds the bus while it writes to its SD card.
@@ -45,6 +48,10 @@ mcux_add_include(
     INCLUDES ${wifi_example} ${wifi_example}/wifi_config
 )
 mcux_add_macro(CC "-DUSE_RTOS=1 -DPRINTF_ADVANCED_ENABLE=1")
+
+# The wired port: how its chip gets its clock, and enough receive buffers for
+# the network settings above (NXP's code refuses to build with fewer).
+mcux_add_macro(CC "-DFSL_FEATURE_PHYKSZ8081_USE_RMII50M_MODE -DENET_RXBUFF_NUM=22")
 
 # Put the radio's own firmware in our image, so there is only one file to flash.
 # Without this Wi-Fi builds but cannot start.

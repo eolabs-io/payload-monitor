@@ -1,5 +1,6 @@
 #include "FreeRTOS.h"
 #include "app.h"
+#include "board_network.h"
 #include "board_platform.h"
 #include "fsl_common.h"
 #include "fsl_debug_console.h"
@@ -45,7 +46,8 @@ static void publish(const sample_t *sample)
     const sample_text_t row    = sample_to_csv(sample);
     const bool logged          = ur108_append(&ur108, SAMPLE_CSV_HEADER, row.text);
 
-    PRINTF("%sUR-108    %s\r\nNetwork   %s\r\n\r\n", report.text, logged ? "saved" : "not saved",
+    PRINTF("%sUR-108    %s\r\n", report.text, logged ? "saved" : "not saved");
+    PRINTF("Wired     %s\r\nWi-Fi     %s\r\nSync      %s\r\n\r\n", network_wired_status(), network_wifi_status(),
            network_time_status());
 }
 

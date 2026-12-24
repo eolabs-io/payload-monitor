@@ -1,4 +1,5 @@
 #include "fake_platform.h"
+#include "network.h"
 
 #include <assert.h>
 #include <string.h>
@@ -73,4 +74,38 @@ bool i2c_read(uint8_t address, uint8_t reg, uint8_t *data, size_t size)
 {
     fake_device(address)->selected = reg;
     return i2c_receive(address, data, size);
+}
+
+fake_network_t fake_network;
+
+bool network_use_wired(void)
+{
+    fake_network.route = fake_network.wired_connected ? FAKE_WIRED : fake_network.route;
+    return fake_network.wired_connected;
+}
+
+bool network_use_wifi(void)
+{
+    fake_network.joins += (fake_network.wifi_available && !fake_network.wifi_joined);
+    fake_network.wifi_joined = fake_network.wifi_available;
+    fake_network.route       = fake_network.wifi_available ? FAKE_WIFI : fake_network.route;
+    return fake_network.wifi_available;
+}
+
+void network_leave_wifi(void)
+{
+    fake_network.wifi_joined = false;
+}
+
+bool network_ask_time(void)
+{
+    int *ignores = (fake_network.route == FAKE_WIRED) ? &fake_network.wired_ignores : &fake_network.wifi_ignores;
+
+    fake_network.asked[fake_network.route]++;
+    if (*ignores > 0)
+    {
+        (*ignores)--;
+        return false;
+    }
+    return fake_network.route != FAKE_NOWHERE;
 }

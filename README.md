@@ -26,14 +26,19 @@ new run begins. The magnetometer is not corrected for nearby metal.
 
 ## Time
 
-The board joins Wi-Fi, asks an internet time server for UTC, and asks again
-every 10 minutes. To set it up:
+The board asks an internet time server for UTC every 10 minutes. It uses the
+wired port whenever that works. If there is no cable, no address or no answer,
+it joins Wi-Fi instead, and leaves Wi-Fi once the wired port works again. It
+notices a cable being plugged in or removed within about 30 seconds.
+
+The wired port needs no set-up on a network that hands out addresses (DHCP), as
+most do. To set up Wi-Fi as the backup:
 
     cp wifi_credentials.example.h wifi_credentials.h    # then edit it
 
 Git ignores `wifi_credentials.h`. The password is built into the firmware, so
-do not share a `.bin` or `.elf` made with it. Without the file everything else
-still works.
+do not share a `.bin` or `.elf` made with it. Without the file there is
+no backup, and everything else still works.
 
 `utc_ms` is milliseconds since 1970, taken just before the sensors are read. It
 stays empty until the first sync, and `utc_age_s` is the time since the last
@@ -45,7 +50,9 @@ next sync.
 
 - `main.c`: hardware start-up and the main loop
 - `platform.c`: I2C and delays, using the NXP SDK
-- `network_time.c`: Wi-Fi and time server requests
+- `network.c`, `wired_port.c`: the wired port and Wi-Fi
+- `network_time.c`: time server requests
+- `config/`: our changes to NXP's settings
 - `src/`: device drivers and formatting with no NXP code, so they run on a Mac
 - `TAGS.md`, `docs/legend.svg`: the tag legend
 - `tests/`: unit tests for `src/`, with a simulated I2C bus

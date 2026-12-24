@@ -19,4 +19,26 @@ void fake_fail_transfer(unsigned n);
 unsigned fake_transfer_count(void);
 uint32_t fake_elapsed_ms(void);
 
+/* The network, for time_sync. Clear it with fake_network = (fake_network_t){0}. */
+typedef enum
+{
+    FAKE_NOWHERE,
+    FAKE_WIRED,
+    FAKE_WIFI,
+} fake_route_t;
+
+typedef struct
+{
+    bool wired_connected;
+    bool wifi_available;
+    int wired_ignores; /* questions that will go unanswered */
+    int wifi_ignores;
+    bool wifi_joined;
+    int joins;
+    int asked[3]; /* by route */
+    fake_route_t route;
+} fake_network_t;
+
+extern fake_network_t fake_network;
+
 #endif
