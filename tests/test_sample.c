@@ -8,6 +8,7 @@ void tearDown(void) {}
 
 static const sample_t full = {
     .uptime_ms = 61000,
+    .has_utc = true, .utc_ms = 1798135401007LL, .utc_age_s = 42,
     .has_board = true, .board_millicelsius = 23437,
     .has_air = true, .air = {-1250, 100653, 54997},
     .has_motion = true, .motion = {{12, -5, 1001}, {100, -200, 50}},
@@ -41,13 +42,13 @@ static int count(const char *text, char wanted)
 
 static void test_csv_has_every_reading(void)
 {
-    TEST_ASSERT_EQUAL_STRING("61000,23437,-1250,100653,54997,12,-5,1001,100,-200,50,20006,-10012,43\r\n",
+    TEST_ASSERT_EQUAL_STRING("61000,1798135401007,42,23437,-1250,100653,54997,12,-5,1001,100,-200,50,20006,-10012,43\r\n",
                              csv(&full));
 }
 
 static void test_csv_leaves_missing_readings_empty(void)
 {
-    TEST_ASSERT_EQUAL_STRING("5,,,,,,,,,,,,,\r\n", csv(&empty));
+    TEST_ASSERT_EQUAL_STRING("5,,,,,,,,,,,,,,,\r\n", csv(&empty));
 }
 
 static void test_csv_rows_line_up_with_the_header(void)
@@ -58,7 +59,8 @@ static void test_csv_rows_line_up_with_the_header(void)
 
 static void test_report_shows_every_reading(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Board     23.4 C\r\n"
+    TEST_ASSERT_EQUAL_STRING("Time      2026-12-24 18:03:21.007 UTC\r\n"
+                             "Board     23.4 C\r\n"
                              "Air       -1.3 C, 1006.5 hPa, 55.0 %RH\r\n"
                              "Accel     12, -5, 1001 mg\r\n"
                              "Gyro      0.1, -0.2, 0.1 deg/s\r\n"
@@ -68,7 +70,8 @@ static void test_report_shows_every_reading(void)
 
 static void test_report_names_missing_sensors(void)
 {
-    TEST_ASSERT_EQUAL_STRING("Board     no reading\r\n"
+    TEST_ASSERT_EQUAL_STRING("Time      not set\r\n"
+                             "Board     no reading\r\n"
                              "Air       no reading\r\n"
                              "Accel     no reading\r\n"
                              "Gyro      no reading\r\n"
@@ -81,6 +84,7 @@ static void test_the_widest_values_fit(void)
     const vector3_t widest = {INT32_MIN, INT32_MIN, INT32_MIN};
     const sample_t sample = {
         .uptime_ms = UINT32_MAX,
+        .has_utc = true, .utc_ms = 4294967295999LL, .utc_age_s = UINT32_MAX,
         .has_board = true, .board_millicelsius = INT32_MIN,
         .has_air = true, .air = {INT32_MIN, 110000, INT32_MIN},
         .has_motion = true, .motion = {widest, widest},

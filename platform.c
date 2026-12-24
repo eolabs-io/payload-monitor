@@ -4,10 +4,12 @@
 
 #include <string.h>
 
+#include "FreeRTOS.h"
 #include "board_platform.h"
 #include "fsl_clock.h"
 #include "fsl_i2c.h"
 #include "fsl_io_mux.h"
+#include "task.h"
 
 #define BUS      I2C2
 #define SDA_GPIO 16U
@@ -88,5 +90,6 @@ bool i2c_receive(uint8_t address, uint8_t *data, size_t size)
 
 void delay_ms(uint32_t milliseconds)
 {
-    SDK_DelayAtLeastUs(milliseconds * 1000U, SystemCoreClock);
+    /* One more, because the first tick may be about to happen. */
+    vTaskDelay(pdMS_TO_TICKS(milliseconds) + 1U);
 }

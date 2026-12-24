@@ -12,6 +12,9 @@
 typedef struct
 {
     uint32_t uptime_ms;
+    bool has_utc;
+    int64_t utc_ms;     /* since 1970 */
+    uint32_t utc_age_s; /* since the clock was last synced; it drifts between */
     bool has_board;
     int32_t board_millicelsius;
     bool has_air;
@@ -23,11 +26,12 @@ typedef struct
 } sample_t;
 
 #define SAMPLE_CSV_HEADER                                          \
-    "uptime_ms,board_mC,air_mC,pressure_Pa,humidity_mpct,"         \
+    "uptime_ms,utc_ms,utc_age_s,"                              \
+    "board_mC,air_mC,pressure_Pa,humidity_mpct,"                   \
     "accel_x_mg,accel_y_mg,accel_z_mg,gyro_x_mdps,gyro_y_mdps,"    \
     "gyro_z_mdps,mag_x_nT,mag_y_nT,mag_z_nT\r\n"
 
-#define SAMPLE_TEXT_SIZE 256U
+#define SAMPLE_TEXT_SIZE 384U
 
 typedef struct
 {

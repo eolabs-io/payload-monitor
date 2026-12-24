@@ -22,14 +22,32 @@ missing device is reported and tried again every second.
 Each power-up or reconnection writes the CSV header again, which marks where a
 new run begins. The magnetometer is not corrected for nearby metal.
 
+## Time
+
+The board joins Wi-Fi, asks an internet time server for UTC, and asks again
+every 10 minutes. To set it up:
+
+    cp wifi_credentials.example.h wifi_credentials.h    # then edit it
+
+Git ignores `wifi_credentials.h`. The password is built into the firmware, so
+do not share a `.bin` or `.elf` made with it. Without the file everything else
+still works.
+
+`utc_ms` is milliseconds since 1970, taken just before the sensors are read. It
+stays empty until the first sync, and `utc_age_s` is the time since the last
+one. Replies that took more than 100 ms are refused, which keeps each sync
+within 50 ms of the server; the board's clock then drifts a little until the
+next sync.
+
 ## Layout
 
 - `main.c`: hardware start-up and the main loop
 - `platform.c`: I2C and delays, using the NXP SDK
+- `network_time.c`: Wi-Fi and time server requests
 - `src/`: device drivers and formatting with no NXP code, so they run on a Mac
 - `tests/`: unit tests for `src/`, with a simulated I2C bus
 - `prj.conf`: turn SDK components on or off
-- `frdmrw612/`: board, clock and pin setup (copied from the SDK's `hello_world`)
+- `frdmrw612/`: board, clock and pin setup (copied from the SDK)
 
 ## Build
 

@@ -2,3 +2,4 @@ build/
 .mypy_cache/
 .DS_Store
 build-tests/
+wifi_credentials.h
