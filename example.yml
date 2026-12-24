@@ -1,0 +1,9 @@
+starfall:
+  section-type: freestanding_application
+  boards:
+    frdmrw612: []
+  contents:
+    document:
+      name: starfall
+      category: demo_apps
+      brief: Empty application for the FRDM-RW612.
