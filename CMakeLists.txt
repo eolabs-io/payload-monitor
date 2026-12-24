@@ -18,7 +18,12 @@ include(${board}/board_files.cmake)
 
 mcux_add_source(
     SOURCES main.c
+            temp_sensor.c
+            src/temperature.c
 )
 mcux_convert_binary(BINARY ${APPLICATION_BINARY_DIR}/${MCUX_SDK_PROJECT_NAME}.bin)
 mcux_add_config_mex_path( PATH ${board} )
-mcux_add_include(INCLUDES .)
+mcux_add_include(INCLUDES . src)
+
+# Give up on a silent I2C bus instead of waiting forever.
+mcux_add_macro(CC "-DI2C_RETRY_TIMES=100000U")
