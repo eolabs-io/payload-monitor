@@ -23,6 +23,15 @@ run_test() {
         LLVM_PROFILE_FILE="$out/$1.profraw" "$out/$1" && touch "$out/$1.passed"
 }
 
+# The server, and the board's message code talking to it.
+run_server_tests() {
+    cc -std=c99 -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+        -Isrc -isystem "$cjson" src/*.c tests/fake_platform.c server/simulated_board.c "$out/cJSON.o" \
+        -o "$out/simulated_board" &&
+        SIMULATOR="$out/simulated_board" python3 -B server/test_server.py && touch "$out/server.passed"
+}
+run_server_tests >"$out/server.log" 2>&1 &
+
 objects=
 for test in tests/test_*.c; do
     name=$(basename "$test" .c)
@@ -31,7 +40,7 @@ for test in tests/test_*.c; do
 done
 wait
 cat "$out"/*.log
-for test in tests/test_*.c; do
+for test in tests/test_*.c server; do
     [ -f "$out/$(basename "$test" .c).passed" ] || { echo "TESTS FAILED"; exit 1; }
 done
 

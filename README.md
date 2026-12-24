@@ -46,6 +46,29 @@ one. Replies that took more than 100 ms are refused, which keeps each sync
 within 50 ms of the server; the board's clock then drifts a little until the
 next sync.
 
+## Sending readings to a server
+
+Being built: **the board does not send anything yet.** The messages, the list
+of unsent readings and the commands are written and tested on a Mac, and there
+is a server to receive them. [docs/api.md](docs/api.md) describes the messages.
+
+To see it working, start the server, then a pretend board in a second terminal:
+
+    ./server/run_server.sh
+    ./server/run_simulator.sh
+
+The first run makes a device key and an admin key in `server/keys.env`, which
+git ignores. To read the latest readings, or change how often it samples:
+
+    . server/keys.env
+    curl -H "Authorization: Bearer $STARFALL_ADMIN_KEY" "http://127.0.0.1:8080/v1/samples?limit=5"
+    curl -H "Authorization: Bearer $STARFALL_ADMIN_KEY" http://127.0.0.1:8080/v1/commands \
+        -d '{"device": "SF1", "set_sample_interval_s": 10}'
+
+Readings are kept in `server/starfall.db` (SQLite). The server uses plain HTTP
+and answers only this computer. Before it goes on the internet it needs HTTPS in
+front of it, or anyone on the way could read the keys.
+
 ## Layout
 
 - `main.c`: hardware start-up and the main loop
@@ -54,8 +77,9 @@ next sync.
 - `network_time.c`: time server requests
 - `config/`: our changes to NXP's settings
 - `src/`: device drivers and formatting with no NXP code, so they run on a Mac
+- `server/`: the server and the pretend board (Python, nothing to install)
 - `TAGS.md`, `docs/legend.svg`: the tag legend
-- `tests/`: unit tests for `src/`, with a simulated I2C bus
+- `tests/`: unit tests for `src/`, with a simulated I2C bus; `server/` has its own
 - `prj.conf`: turn SDK components on or off
 - `frdmrw612/`: board, clock and pin setup (copied from the SDK)
 

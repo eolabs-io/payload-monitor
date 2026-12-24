@@ -14,7 +14,10 @@ Firmware for the NXP FRDM-RW612. See `README.md` for layout and build steps.
   crapper, dryer and mutator checks. MCUXpresso Config Tools can overwrite
   generated files such as `pin_mux.c`.
 
-- **crapper, dryer and mutator do not support C.** Use the coverage report from
+- **crapper, dryer and mutator do not support C.** Use them on `server/*.py`, in a
+  copy, because mutator edits files in place. Give it
+  `--test-command "python3 -B -m unittest test_server"`; running the test file
+  directly tests the unchanged server. For C, use the coverage report from
   `./test.sh` and hand-made mutations of `src/` instead.
 
 Keep logic in `src/` free of NXP headers so it can be unit tested on a Mac.
