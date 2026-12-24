@@ -1,5 +1,5 @@
 #include "fake_platform.h"
-#include "mmc5983ma.h"
+#include "xt107.h"
 #include "unity.h"
 
 #include <string.h>
@@ -61,7 +61,7 @@ void tearDown(void) {}
 
 static void test_converts_each_axis(void)
 {
-    TEST_ASSERT_TRUE(mmc5983ma_read(&nanotesla));
+    TEST_ASSERT_TRUE(xt107_read(&nanotesla));
     TEST_ASSERT_EQUAL_INT32(20006, nanotesla.x); /* 6.25 nT per count */
     TEST_ASSERT_EQUAL_INT32(-10012, nanotesla.y);
     TEST_ASSERT_EQUAL_INT32(43, nanotesla.z);
@@ -75,35 +75,35 @@ static void test_cancels_the_sensor_offset(void)
 
 static void test_waits_for_each_measurement(void)
 {
-    TEST_ASSERT_TRUE(mmc5983ma_read(&nanotesla));
+    TEST_ASSERT_TRUE(xt107_read(&nanotesla));
     TEST_ASSERT_TRUE(fake_elapsed_ms() >= 16U); /* two at 8 ms each */
 }
 
 static void test_reports_a_measurement_that_never_finishes(void)
 {
     finishes = false;
-    TEST_ASSERT_FALSE(mmc5983ma_read(&nanotesla));
+    TEST_ASSERT_FALSE(xt107_read(&nanotesla));
     TEST_ASSERT_EQUAL_INT32(5, nanotesla.x);
 }
 
 static void test_rejects_a_different_chip(void)
 {
     fake_device(ADDRESS)->regs[0x2F] = 0x31;
-    TEST_ASSERT_FALSE(mmc5983ma_read(&nanotesla));
+    TEST_ASSERT_FALSE(xt107_read(&nanotesla));
 }
 
 static void test_recovers_from_a_failure_at_any_step(void)
 {
     unsigned steps;
 
-    TEST_ASSERT_TRUE(mmc5983ma_read(&nanotesla));
+    TEST_ASSERT_TRUE(xt107_read(&nanotesla));
     steps = fake_transfer_count();
     TEST_ASSERT_TRUE(steps > 1U);
     for (unsigned step = 1; step <= steps; step++)
     {
         setUp();
         fake_fail_transfer(step);
-        TEST_ASSERT_FALSE(mmc5983ma_read(&nanotesla));
+        TEST_ASSERT_FALSE(xt107_read(&nanotesla));
         TEST_ASSERT_EQUAL_INT32(5, nanotesla.x);
         test_converts_each_axis();
     }

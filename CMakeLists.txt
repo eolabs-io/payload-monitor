@@ -20,14 +20,14 @@ mcux_add_source(
     SOURCES main.c
             network_time.c
             platform.c
-            src/bme280.c
             src/format.c
-            src/ism330dhcx.c
-            src/mmc5983ma.c
             src/ntp.c
-            src/openlog.c
-            src/p3t1755.c
             src/sample.c
+            src/tt101.c
+            src/tt102_pt103_mt104.c
+            src/ur108.c
+            src/vt105_st106.c
+            src/xt107.c
 )
 mcux_convert_binary(BINARY ${APPLICATION_BINARY_DIR}/${MCUX_SDK_PROJECT_NAME}.bin)
 mcux_add_config_mex_path( PATH ${board} )

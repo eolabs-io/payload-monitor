@@ -56,13 +56,13 @@ sample_text_t sample_to_csv(const sample_t *sample)
 
     append(&out, "%lu", (unsigned long)sample->uptime_ms);
     append_utc_cells(&out, sample);
-    append_cell(&out, sample->has_board, sample->board_millicelsius);
-    append_cell(&out, sample->has_air, sample->air.millicelsius);
-    append_cell(&out, sample->has_air, sample->air.pascals);
-    append_cell(&out, sample->has_air, sample->air.humidity_millipercent);
-    append_cells(&out, sample->has_motion, sample->motion.acceleration_mg);
-    append_cells(&out, sample->has_motion, sample->motion.rotation_mdps);
-    append_cells(&out, sample->has_field, sample->field_nanotesla);
+    append_cell(&out, sample->has_tt101, sample->tt101_millicelsius);
+    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.tt102_millicelsius);
+    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.pt103_pascals);
+    append_cell(&out, sample->has_tt102_pt103_mt104, sample->tt102_pt103_mt104.mt104_millipercent);
+    append_cells(&out, sample->has_vt105_st106, sample->vt105_st106.vt105_mg);
+    append_cells(&out, sample->has_vt105_st106, sample->vt105_st106.st106_mdps);
+    append_cells(&out, sample->has_xt107, sample->xt107_nanotesla);
     append(&out, "\r\n");
     return out;
 }
@@ -109,25 +109,25 @@ static void report_time(sample_text_t *out, const sample_t *sample)
 
 sample_text_t sample_to_report(const sample_t *sample)
 {
-    const vector3_t acceleration = sample->motion.acceleration_mg;
+    const vector3_t acceleration = sample->vt105_st106.vt105_mg;
     sample_text_t out = {{0}};
 
     report_time(&out, sample);
-    if (begin_line(&out, "Board", sample->has_board))
+    if (begin_line(&out, "Board", sample->has_tt101))
     {
-        append_thousandths(&out, sample->board_millicelsius, " C\r\n");
+        append_thousandths(&out, sample->tt101_millicelsius, " C\r\n");
     }
-    if (begin_line(&out, "Air", sample->has_air))
+    if (begin_line(&out, "Air", sample->has_tt102_pt103_mt104))
     {
-        append_thousandths(&out, sample->air.millicelsius, " C, ");
-        append_thousandths(&out, sample->air.pascals * 10, " hPa, "); /* 1 hPa is 100 Pa */
-        append_thousandths(&out, sample->air.humidity_millipercent, " %RH\r\n");
+        append_thousandths(&out, sample->tt102_pt103_mt104.tt102_millicelsius, " C, ");
+        append_thousandths(&out, sample->tt102_pt103_mt104.pt103_pascals * 10, " hPa, "); /* 1 hPa is 100 Pa */
+        append_thousandths(&out, sample->tt102_pt103_mt104.mt104_millipercent, " %RH\r\n");
     }
-    if (begin_line(&out, "Accel", sample->has_motion))
+    if (begin_line(&out, "Accel", sample->has_vt105_st106))
     {
         append(&out, "%ld, %ld, %ld mg\r\n", (long)acceleration.x, (long)acceleration.y, (long)acceleration.z);
     }
-    report_vector(&out, "Gyro", sample->has_motion, sample->motion.rotation_mdps, " deg/s\r\n");
-    report_vector(&out, "Magnetic", sample->has_field, sample->field_nanotesla, " uT\r\n");
+    report_vector(&out, "Gyro", sample->has_vt105_st106, sample->vt105_st106.st106_mdps, " deg/s\r\n");
+    report_vector(&out, "Magnetic", sample->has_xt107, sample->xt107_nanotesla, " uT\r\n");
     return out;
 }

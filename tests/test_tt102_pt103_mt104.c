@@ -1,4 +1,4 @@
-#include "bme280.h"
+#include "tt102_pt103_mt104.h"
 #include "fake_platform.h"
 #include "unity.h"
 
@@ -13,8 +13,8 @@ static const uint8_t calibration_low[26] = {0x70, 0x6B, 0x43, 0x67, 0x18, 0xFC, 
                                             0x8C, 0x3C, 0xF8, 0xC6, 0x70, 0x17, 0x00, 0x4B};
 static const uint8_t calibration_high[7] = {0x6A, 0x01, 0x00, 0x13, 0x29, 0x03, 0x1E};
 
-static bme280_t sensor;
-static bme280_reading_t reading;
+static tt102_pt103_mt104_t sensor;
+static tt102_pt103_mt104_reading_t reading;
 
 static void set_raw(uint32_t pressure, uint32_t temperature, uint32_t humidity)
 {
@@ -35,25 +35,25 @@ void setUp(void)
     memcpy(&device->regs[0x88], calibration_low, sizeof calibration_low);
     memcpy(&device->regs[0xE1], calibration_high, sizeof calibration_high);
     set_raw(415148, 519888, 30000);
-    sensor = (bme280_t){0};
-    reading = (bme280_reading_t){1, 2, 3};
+    sensor = (tt102_pt103_mt104_t){0};
+    reading = (tt102_pt103_mt104_reading_t){1, 2, 3};
 }
 void tearDown(void) {}
 
 static void assert_reading(int32_t millicelsius, int32_t pascals, int32_t humidity)
 {
-    TEST_ASSERT_TRUE(bme280_read(&sensor, &reading));
-    TEST_ASSERT_EQUAL_INT32(millicelsius, reading.millicelsius);
-    TEST_ASSERT_EQUAL_INT32(pascals, reading.pascals);
-    TEST_ASSERT_EQUAL_INT32(humidity, reading.humidity_millipercent);
+    TEST_ASSERT_TRUE(tt102_pt103_mt104_read(&sensor, &reading));
+    TEST_ASSERT_EQUAL_INT32(millicelsius, reading.tt102_millicelsius);
+    TEST_ASSERT_EQUAL_INT32(pascals, reading.pt103_pascals);
+    TEST_ASSERT_EQUAL_INT32(humidity, reading.mt104_millipercent);
 }
 
 static void assert_no_reading(void)
 {
-    TEST_ASSERT_FALSE(bme280_read(&sensor, &reading));
-    TEST_ASSERT_EQUAL_INT32(1, reading.millicelsius);
-    TEST_ASSERT_EQUAL_INT32(2, reading.pascals);
-    TEST_ASSERT_EQUAL_INT32(3, reading.humidity_millipercent);
+    TEST_ASSERT_FALSE(tt102_pt103_mt104_read(&sensor, &reading));
+    TEST_ASSERT_EQUAL_INT32(1, reading.tt102_millicelsius);
+    TEST_ASSERT_EQUAL_INT32(2, reading.pt103_pascals);
+    TEST_ASSERT_EQUAL_INT32(3, reading.mt104_millipercent);
 }
 
 static void test_matches_bosch_at_room_temperature(void)
@@ -106,7 +106,7 @@ static void test_rejects_a_different_chip(void)
 static void test_rejects_a_different_chip_swapped_in_later(void)
 {
     assert_reading(25080, 100653, 54997);
-    reading = (bme280_reading_t){1, 2, 3};
+    reading = (tt102_pt103_mt104_reading_t){1, 2, 3};
     fake_device(ADDRESS)->connected = false;
     assert_no_reading();
     fake_device(ADDRESS)->connected = true;
@@ -157,12 +157,12 @@ static void test_starts_again_after_a_replacement(void)
 {
     assert_reading(25080, 100653, 54997);
     fake_device(ADDRESS)->connected = false;
-    reading = (bme280_reading_t){1, 2, 3};
+    reading = (tt102_pt103_mt104_reading_t){1, 2, 3};
     assert_no_reading();
     fake_device(ADDRESS)->connected = true;
     fake_device(ADDRESS)->regs[0x88] = 0x60; /* a different unit's calibration */
-    TEST_ASSERT_TRUE(bme280_read(&sensor, &reading));
-    TEST_ASSERT_TRUE(reading.millicelsius != 25080);
+    TEST_ASSERT_TRUE(tt102_pt103_mt104_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(reading.tt102_millicelsius != 25080);
 }
 
 int main(void)

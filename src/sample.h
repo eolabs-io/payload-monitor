@@ -4,8 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "bme280.h"
-#include "ism330dhcx.h"
+#include "tt102_pt103_mt104.h"
+#include "vt105_st106.h"
 #include "vector3.h"
 
 /* One round of readings. A value is meaningful only if its has_ flag is set. */
@@ -15,14 +15,14 @@ typedef struct
     bool has_utc;
     int64_t utc_ms;     /* since 1970 */
     uint32_t utc_age_s; /* since the clock was last synced; it drifts between */
-    bool has_board;
-    int32_t board_millicelsius;
-    bool has_air;
-    bme280_reading_t air;
-    bool has_motion;
-    ism330dhcx_reading_t motion;
-    bool has_field;
-    vector3_t field_nanotesla;
+    bool has_tt101;
+    int32_t tt101_millicelsius;
+    bool has_tt102_pt103_mt104;
+    tt102_pt103_mt104_reading_t tt102_pt103_mt104;
+    bool has_vt105_st106;
+    vt105_st106_reading_t vt105_st106;
+    bool has_xt107;
+    vector3_t xt107_nanotesla;
 } sample_t;
 
 #define SAMPLE_CSV_HEADER                                          \

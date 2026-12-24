@@ -1,5 +1,5 @@
 #include "fake_platform.h"
-#include "openlog.h"
+#include "ur108.h"
 #include "unity.h"
 
 #include <string.h>
@@ -7,7 +7,7 @@
 #define ADDRESS 0x2AU
 #define HEADER  "a,b\r\n"
 
-static openlog_t logger;
+static ur108_t logger;
 static char file_name[32];
 static char contents[512];
 static size_t synced; /* bytes safely on the card */
@@ -39,7 +39,7 @@ void setUp(void)
     fake_device(ADDRESS)->connected = true;
     fake_device(ADDRESS)->regs[0x01] = 0x01; /* card ready */
     fake_device(ADDRESS)->on_write = react;
-    logger = (openlog_t){0};
+    logger = (ur108_t){0};
     file_name[0] = '\0';
     contents[0] = '\0';
     synced = 0;
@@ -49,15 +49,15 @@ void tearDown(void) {}
 
 static void test_writes_the_header_once_then_each_line(void)
 {
-    TEST_ASSERT_TRUE(openlog_append(&logger, HEADER, "1,2\r\n"));
-    TEST_ASSERT_TRUE(openlog_append(&logger, HEADER, "3,4\r\n"));
+    TEST_ASSERT_TRUE(ur108_append(&logger, HEADER, "1,2\r\n"));
+    TEST_ASSERT_TRUE(ur108_append(&logger, HEADER, "3,4\r\n"));
     TEST_ASSERT_EQUAL_STRING("STARFALL.CSV", file_name);
     TEST_ASSERT_EQUAL_STRING(HEADER "1,2\r\n3,4\r\n", contents);
 }
 
 static void test_saves_every_line_to_the_card(void)
 {
-    TEST_ASSERT_TRUE(openlog_append(&logger, HEADER, "1,2\r\n"));
+    TEST_ASSERT_TRUE(ur108_append(&logger, HEADER, "1,2\r\n"));
     TEST_ASSERT_EQUAL_INT32((int32_t)strlen(contents), (int32_t)synced);
 }
 
@@ -73,7 +73,7 @@ static void test_splits_long_lines(void)
         char line[64] = {0};
         setUp();
         memcpy(line, text, sizes[i]);
-        TEST_ASSERT_TRUE(openlog_append(&logger, "", line));
+        TEST_ASSERT_TRUE(ur108_append(&logger, "", line));
         TEST_ASSERT_EQUAL_STRING(line, contents);
     }
 }
@@ -81,14 +81,14 @@ static void test_splits_long_lines(void)
 static void test_reports_a_missing_card(void)
 {
     fake_device(ADDRESS)->regs[0x01] = 0x00;
-    TEST_ASSERT_FALSE(openlog_append(&logger, HEADER, "1,2\r\n"));
+    TEST_ASSERT_FALSE(ur108_append(&logger, HEADER, "1,2\r\n"));
     TEST_ASSERT_EQUAL_STRING("", contents);
 }
 
 static void test_reports_a_file_that_will_not_open(void)
 {
     can_open = false;
-    TEST_ASSERT_FALSE(openlog_append(&logger, HEADER, "1,2\r\n"));
+    TEST_ASSERT_FALSE(ur108_append(&logger, HEADER, "1,2\r\n"));
     TEST_ASSERT_EQUAL_STRING("", contents);
 }
 
@@ -96,16 +96,16 @@ static void test_reopens_the_file_after_a_failure_at_any_step(void)
 {
     unsigned steps;
 
-    TEST_ASSERT_TRUE(openlog_append(&logger, HEADER, "1,2\r\n"));
+    TEST_ASSERT_TRUE(ur108_append(&logger, HEADER, "1,2\r\n"));
     steps = fake_transfer_count();
     TEST_ASSERT_TRUE(steps > 1U);
     for (unsigned step = 1; step <= steps; step++)
     {
         setUp();
         fake_fail_transfer(step);
-        TEST_ASSERT_FALSE(openlog_append(&logger, HEADER, "1,2\r\n"));
+        TEST_ASSERT_FALSE(ur108_append(&logger, HEADER, "1,2\r\n"));
         contents[0] = '\0';
-        TEST_ASSERT_TRUE(openlog_append(&logger, HEADER, "3,4\r\n"));
+        TEST_ASSERT_TRUE(ur108_append(&logger, HEADER, "3,4\r\n"));
         TEST_ASSERT_EQUAL_STRING(HEADER "3,4\r\n", contents);
     }
 }

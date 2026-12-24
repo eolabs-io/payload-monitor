@@ -1,4 +1,4 @@
-#include "bme280.h"
+#include "tt102_pt103_mt104.h"
 
 #include "bytes.h"
 #include "platform.h"
@@ -31,9 +31,9 @@ static int16_t signed12(uint8_t high, uint8_t low)
     return (int16_t)(signed16((uint16_t)(((uint32_t)high << 8) | ((uint32_t)low << 4))) / 16);
 }
 
-static bme280_calibration_t parse_calibration(const uint8_t low[26], const uint8_t high[7])
+static tt102_pt103_mt104_calibration_t parse_calibration(const uint8_t low[26], const uint8_t high[7])
 {
-    return (bme280_calibration_t){
+    return (tt102_pt103_mt104_calibration_t){
         .t1 = little_u16(&low[0]),
         .t2 = little_i16(&low[2]),
         .t3 = little_i16(&low[4]),
@@ -68,7 +68,7 @@ static raw_t parse_raw(const uint8_t data[8])
  * Everything is 64-bit so that corrupt calibration cannot overflow. */
 
 /* Temperature in 1/5120 degree, which the other two formulas also need. */
-static int64_t fine_temperature(const bme280_calibration_t *c, int64_t raw)
+static int64_t fine_temperature(const tt102_pt103_mt104_calibration_t *c, int64_t raw)
 {
     const int64_t linear = (((raw / 8) - ((int64_t)c->t1 * 2)) * c->t2) / 2048;
     const int64_t delta = (raw / 16) - c->t1;
@@ -77,7 +77,7 @@ static int64_t fine_temperature(const bme280_calibration_t *c, int64_t raw)
 }
 
 /* Zero if the calibration would divide by zero. */
-static int64_t pascals(const bme280_calibration_t *c, int64_t raw, int64_t fine)
+static int64_t pascals(const tt102_pt103_mt104_calibration_t *c, int64_t raw, int64_t fine)
 {
     const int64_t t = fine - 128000;
     const int64_t offset = (t * t * c->p6) + (t * c->p5 * 131072) + ((int64_t)c->p4 * 34359738368);
@@ -103,7 +103,7 @@ static int64_t clamp(int64_t value, int64_t low, int64_t high)
     return (value > high) ? high : value;
 }
 
-static int64_t humidity_millipercent(const bme280_calibration_t *c, int64_t raw, int64_t fine)
+static int64_t humidity_millipercent(const tt102_pt103_mt104_calibration_t *c, int64_t raw, int64_t fine)
 {
     const int64_t t = fine - 76800;
     const int64_t offset = ((raw * 16384) - ((int64_t)c->h4 * 1048576) - (c->h5 * t) + 16384) / 32768;
@@ -119,7 +119,7 @@ static bool within(int64_t value, int64_t low, int64_t high)
     return (value >= low) && (value <= high);
 }
 
-static bool convert(const bme280_calibration_t *c, raw_t raw, bme280_reading_t *reading)
+static bool convert(const tt102_pt103_mt104_calibration_t *c, raw_t raw, tt102_pt103_mt104_reading_t *reading)
 {
     const int64_t fine = fine_temperature(c, raw.temperature);
     const int64_t millicelsius = (((fine * 5) + 128) / 256) * 10;
@@ -130,13 +130,13 @@ static bool convert(const bme280_calibration_t *c, raw_t raw, bme280_reading_t *
     {
         return false;
     }
-    reading->millicelsius = (int32_t)millicelsius;
-    reading->pascals = (int32_t)pressure;
-    reading->humidity_millipercent = (int32_t)humidity_millipercent(c, raw.humidity, fine);
+    reading->tt102_millicelsius = (int32_t)millicelsius;
+    reading->pt103_pascals = (int32_t)pressure;
+    reading->mt104_millipercent = (int32_t)humidity_millipercent(c, raw.humidity, fine);
     return true;
 }
 
-static bool start(bme280_t *sensor)
+static bool start(tt102_pt103_mt104_t *sensor)
 {
     uint8_t id;
     uint8_t low[26];
@@ -152,7 +152,7 @@ static bool start(bme280_t *sensor)
     return true;
 }
 
-static bool measure(const bme280_t *sensor, bme280_reading_t *reading)
+static bool measure(const tt102_pt103_mt104_t *sensor, tt102_pt103_mt104_reading_t *reading)
 {
     static const uint8_t humidity = HUMIDITY_X1;
     static const uint8_t one_shot = ALL_X1_ONE_SHOT;
@@ -167,7 +167,7 @@ static bool measure(const bme280_t *sensor, bme280_reading_t *reading)
     return i2c_read(ADDRESS, REG_DATA, data, sizeof data) && convert(&sensor->calibration, parse_raw(data), reading);
 }
 
-bool bme280_read(bme280_t *sensor, bme280_reading_t *reading)
+bool tt102_pt103_mt104_read(tt102_pt103_mt104_t *sensor, tt102_pt103_mt104_reading_t *reading)
 {
     sensor->started = (sensor->started || start(sensor)) && measure(sensor, reading);
     return sensor->started;

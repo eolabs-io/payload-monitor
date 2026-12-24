@@ -1,4 +1,4 @@
-#include "p3t1755.h"
+#include "tt101.h"
 
 #include "bytes.h"
 #include "platform.h"
@@ -6,7 +6,7 @@
 #define ADDRESS         0x48U
 #define REG_TEMPERATURE 0x00U
 
-bool p3t1755_read(int32_t *millicelsius)
+bool tt101_read(int32_t *millicelsius)
 {
     uint8_t raw[2];
     int32_t sixteenths;

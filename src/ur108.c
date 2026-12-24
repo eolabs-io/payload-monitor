@@ -1,4 +1,4 @@
-#include "openlog.h"
+#include "ur108.h"
 
 #include "platform.h"
 
@@ -49,7 +49,7 @@ static bool start(const char *header)
            status_has(STATUS_FILE_OPEN) && write_text(header);
 }
 
-bool openlog_append(openlog_t *log, const char *header, const char *line)
+bool ur108_append(ur108_t *log, const char *header, const char *line)
 {
     /* Sync every line so that losing power costs at most one. */
     log->started = (log->started || start(header)) && write_text(line) && i2c_write(ADDRESS, REG_SYNC, NULL, 0U);

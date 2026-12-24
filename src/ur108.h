@@ -1,5 +1,5 @@
-#ifndef OPENLOG_H
-#define OPENLOG_H
+#ifndef UR108_H
+#define UR108_H
 
 #include <stdbool.h>
 
@@ -7,11 +7,11 @@
 typedef struct
 {
     bool started;
-} openlog_t;
+} ur108_t;
 
 /* SparkFun DEV-15164. Appends a line to STARFALL.CSV on the microSD card,
  * writing the header first whenever the file has just been opened. Returns
  * false if there is no logger or no card; the next call opens it again. */
-bool openlog_append(openlog_t *log, const char *header, const char *line);
+bool ur108_append(ur108_t *log, const char *header, const char *line);
 
 #endif

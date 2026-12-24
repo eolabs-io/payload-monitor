@@ -1,4 +1,4 @@
-#include "ism330dhcx.h"
+#include "vt105_st106.h"
 
 #include "bytes.h"
 #include "platform.h"
@@ -54,7 +54,7 @@ static vector3_t scale(const uint8_t raw[6], int32_t numerator, int32_t denomina
     };
 }
 
-static bool measure(ism330dhcx_reading_t *reading)
+static bool measure(vt105_st106_reading_t *reading)
 {
     uint8_t raw[12];
 
@@ -62,12 +62,12 @@ static bool measure(ism330dhcx_reading_t *reading)
     {
         return false;
     }
-    reading->rotation_mdps = scale(&raw[0], 35, 2);         /* 17.5 mdps per count */
-    reading->acceleration_mg = scale(&raw[6], 122, 1000);   /* 0.122 mg per count */
+    reading->st106_mdps = scale(&raw[0], 35, 2);         /* 17.5 mdps per count */
+    reading->vt105_mg = scale(&raw[6], 122, 1000);   /* 0.122 mg per count */
     return true;
 }
 
-bool ism330dhcx_read(ism330dhcx_t *sensor, ism330dhcx_reading_t *reading)
+bool vt105_st106_read(vt105_st106_t *sensor, vt105_st106_reading_t *reading)
 {
     sensor->started = (sensor->started || start()) && measure(reading);
     return sensor->started;

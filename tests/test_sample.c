@@ -9,10 +9,10 @@ void tearDown(void) {}
 static const sample_t full = {
     .uptime_ms = 61000,
     .has_utc = true, .utc_ms = 1798135401007LL, .utc_age_s = 42,
-    .has_board = true, .board_millicelsius = 23437,
-    .has_air = true, .air = {-1250, 100653, 54997},
-    .has_motion = true, .motion = {{12, -5, 1001}, {100, -200, 50}},
-    .has_field = true, .field_nanotesla = {20006, -10012, 43},
+    .has_tt101 = true, .tt101_millicelsius = 23437,
+    .has_tt102_pt103_mt104 = true, .tt102_pt103_mt104 = {-1250, 100653, 54997},
+    .has_vt105_st106 = true, .vt105_st106 = {{12, -5, 1001}, {100, -200, 50}},
+    .has_xt107 = true, .xt107_nanotesla = {20006, -10012, 43},
 };
 static const sample_t empty = {.uptime_ms = 5};
 
@@ -85,10 +85,10 @@ static void test_the_widest_values_fit(void)
     const sample_t sample = {
         .uptime_ms = UINT32_MAX,
         .has_utc = true, .utc_ms = 4294967295999LL, .utc_age_s = UINT32_MAX,
-        .has_board = true, .board_millicelsius = INT32_MIN,
-        .has_air = true, .air = {INT32_MIN, 110000, INT32_MIN},
-        .has_motion = true, .motion = {widest, widest},
-        .has_field = true, .field_nanotesla = widest,
+        .has_tt101 = true, .tt101_millicelsius = INT32_MIN,
+        .has_tt102_pt103_mt104 = true, .tt102_pt103_mt104 = {INT32_MIN, 110000, INT32_MIN},
+        .has_vt105_st106 = true, .vt105_st106 = {widest, widest},
+        .has_xt107 = true, .xt107_nanotesla = widest,
     };
 
     TEST_ASSERT_EQUAL_STRING("\r\n", strchr(csv(&sample), '\r'));

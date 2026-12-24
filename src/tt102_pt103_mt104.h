@@ -1,5 +1,5 @@
-#ifndef BME280_H
-#define BME280_H
+#ifndef TT102_PT103_MT104_H
+#define TT102_PT103_MT104_H
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -14,25 +14,25 @@ typedef struct
     uint8_t h1, h3;
     int16_t h2, h4, h5;
     int8_t h6;
-} bme280_calibration_t;
+} tt102_pt103_mt104_calibration_t;
 
 /* Zero-initialise before first use. */
 typedef struct
 {
     bool started;
-    bme280_calibration_t calibration;
-} bme280_t;
+    tt102_pt103_mt104_calibration_t calibration;
+} tt102_pt103_mt104_t;
 
 typedef struct
 {
-    int32_t millicelsius;
-    int32_t pascals;
-    int32_t humidity_millipercent;
-} bme280_reading_t;
+    int32_t tt102_millicelsius;
+    int32_t pt103_pascals;
+    int32_t mt104_millipercent;
+} tt102_pt103_mt104_reading_t;
 
 /* SparkFun SEN-15440. Starts the sensor if needed, then measures. Returns
  * false, leaving *reading unchanged, if it does not answer or the result is
  * outside what the sensor can measure. The next call starts it again. */
-bool bme280_read(bme280_t *sensor, bme280_reading_t *reading);
+bool tt102_pt103_mt104_read(tt102_pt103_mt104_t *sensor, tt102_pt103_mt104_reading_t *reading);
 
 #endif

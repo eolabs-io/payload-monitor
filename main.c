@@ -3,10 +3,10 @@
 #include "board_platform.h"
 #include "fsl_common.h"
 #include "fsl_debug_console.h"
-#include "mmc5983ma.h"
+#include "xt107.h"
 #include "network_time.h"
-#include "openlog.h"
-#include "p3t1755.h"
+#include "ur108.h"
+#include "tt101.h"
 #include "sample.h"
 #include "task.h"
 
@@ -20,8 +20,8 @@
 
 static sample_t take_sample(void)
 {
-    static bme280_t air;
-    static ism330dhcx_t motion;
+    static tt102_pt103_mt104_t tt102_pt103_mt104;
+    static vt105_st106_t vt105_st106;
     const utc_clock_t clock = network_time_clock();
     const int64_t now_ms    = uptime_ms();
     sample_t sample         = {
@@ -31,19 +31,19 @@ static sample_t take_sample(void)
         .utc_age_s = (uint32_t)((now_ms - clock.synced_ms) / 1000),
     };
 
-    sample.has_board  = p3t1755_read(&sample.board_millicelsius);
-    sample.has_air    = bme280_read(&air, &sample.air);
-    sample.has_motion = ism330dhcx_read(&motion, &sample.motion);
-    sample.has_field  = mmc5983ma_read(&sample.field_nanotesla);
+    sample.has_tt101 = tt101_read(&sample.tt101_millicelsius);
+    sample.has_tt102_pt103_mt104 = tt102_pt103_mt104_read(&tt102_pt103_mt104, &sample.tt102_pt103_mt104);
+    sample.has_vt105_st106 = vt105_st106_read(&vt105_st106, &sample.vt105_st106);
+    sample.has_xt107 = xt107_read(&sample.xt107_nanotesla);
     return sample;
 }
 
 static void publish(const sample_t *sample)
 {
-    static openlog_t logger;
+    static ur108_t ur108;
     const sample_text_t report = sample_to_report(sample);
     const sample_text_t row    = sample_to_csv(sample);
-    const bool logged          = openlog_append(&logger, SAMPLE_CSV_HEADER, row.text);
+    const bool logged          = ur108_append(&ur108, SAMPLE_CSV_HEADER, row.text);
 
     PRINTF("%sLog       %s\r\nNetwork   %s\r\n\r\n", report.text, logged ? "saved" : "not saved",
            network_time_status());

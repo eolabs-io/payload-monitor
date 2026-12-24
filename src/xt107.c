@@ -1,4 +1,4 @@
-#include "mmc5983ma.h"
+#include "xt107.h"
 
 #include "platform.h"
 
@@ -61,7 +61,7 @@ static int32_t field(int32_t set, int32_t reset)
     return ((set - reset) * 25) / 8;
 }
 
-bool mmc5983ma_read(vector3_t *nanotesla)
+bool xt107_read(vector3_t *nanotesla)
 {
     uint8_t id;
     vector3_t set;
