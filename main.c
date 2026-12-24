@@ -2,6 +2,7 @@
 #include "app.h"
 #include "board_network.h"
 #include "board_platform.h"
+#include "control.h"
 #include "fsl_common.h"
 #include "fsl_debug_console.h"
 #include "xt107.h"
@@ -10,8 +11,6 @@
 #include "tt101.h"
 #include "sample.h"
 #include "task.h"
-
-#define SAMPLE_INTERVAL_MS 1000U
 
 /* Sizes are in 4-byte words. Building a report takes about 1.3 KB. */
 #define TASK_STACK 1024U
@@ -53,14 +52,16 @@ static void publish(const sample_t *sample)
 
 static void sensor_task(void *unused)
 {
+    static control_t control;
     TickType_t woke = xTaskGetTickCount();
 
     (void)unused;
+    control = control_start();
     for (;;)
     {
         const sample_t sample = take_sample();
         publish(&sample);
-        vTaskDelayUntil(&woke, pdMS_TO_TICKS(SAMPLE_INTERVAL_MS));
+        vTaskDelayUntil(&woke, pdMS_TO_TICKS(control.sample_interval_s * 1000U));
     }
 }
 

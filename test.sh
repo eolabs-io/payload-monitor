@@ -5,21 +5,24 @@ set -eu
 app=$(cd "$(dirname "$0")" && pwd)
 . "$app/sdk.sh"
 unity="$MCUXSDK/components/unity"
+cjson="$MCUXSDK/middleware/cjson"
 out="$app/build-tests"
 rm -rf "$out"
 mkdir -p "$out"
 cd "$app"
 
-# Unity is NXP's copy, so its own warnings are not ours to fix.
+# These come with the SDK, so their warnings are not ours to fix.
 cc -std=c99 -w -c "$unity/unity.c" -o "$out/unity.o"
+cc -std=c99 -w -DCJSON_NESTING_LIMIT=8 -c "$cjson/cJSON.c" -o "$out/cJSON.o"
 
 # Each test writes its results to a file, so they can all run at once.
 run_test() {
     cc -std=c99 -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-        -fprofile-instr-generate -fcoverage-mapping -Isrc -isystem "$unity" \
-        src/*.c tests/fake_platform.c "tests/$1.c" "$out/unity.o" -o "$out/$1" &&
+        -fprofile-instr-generate -fcoverage-mapping -Isrc -isystem "$unity" -isystem "$cjson" \
+        src/*.c tests/fake_platform.c "tests/$1.c" "$out/unity.o" "$out/cJSON.o" -o "$out/$1" &&
         LLVM_PROFILE_FILE="$out/$1.profraw" "$out/$1" && touch "$out/$1.passed"
 }
+
 objects=
 for test in tests/test_*.c; do
     name=$(basename "$test" .c)

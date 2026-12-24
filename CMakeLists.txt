@@ -22,12 +22,15 @@ mcux_add_source(
             network_time.c
             platform.c
             wired_port.c
+            src/control.c
             src/format.c
             src/ntp.c
             src/sample.c
+            src/sample_queue.c
             src/time_sync.c
             src/tt101.c
             src/tt102_pt103_mt104.c
+            src/upload.c
             src/ur108.c
             src/vt105_st106.c
             src/xt107.c
@@ -40,6 +43,10 @@ mcux_add_include(INCLUDES . src config)
 # large because OpenLog holds the bus while it writes to its SD card.
 mcux_add_macro(CC "-DI2C_RETRY_TIMES=10000000U")
 
+
+# The server's replies are never nested deeply. A low limit keeps a bad one from
+# using up the task's stack.
+mcux_add_macro(CC "-DCJSON_NESTING_LIMIT=8")
 
 # Wi-Fi: use NXP's settings for the operating system, network and radio.
 set(wifi_example examples/wifi_examples/wifi_mqtt)
