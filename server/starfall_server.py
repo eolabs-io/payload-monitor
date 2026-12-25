@@ -13,6 +13,7 @@ import secrets
 import socketserver
 import sqlite3
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -22,6 +23,8 @@ MAX_COMMANDS_PER_REPLY = 8
 MAX_LIMIT = 1000
 MAX_INTERVAL_S = 3600
 MIN_KEY_LENGTH = 16
+MISSED_CALLS = 3  # a board that misses this many is offline
+MIN_SILENCE_S = 30  # however often it calls
 SETTINGS = ("set_sample_interval_s", "set_send_interval_s")
 
 SCHEMA = """
@@ -32,6 +35,8 @@ CREATE TABLE IF NOT EXISTS commands (
     number INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, device TEXT NOT NULL,
     actions TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting');
 CREATE TABLE IF NOT EXISTS devices (device TEXT PRIMARY KEY, boot TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS statuses (
+    device TEXT PRIMARY KEY, seen_utc_ms INTEGER NOT NULL, json TEXT NOT NULL);
 """
 
 
@@ -85,10 +90,27 @@ def is_list_of(kind, value):
     return isinstance(value, list) and all(isinstance(item, kind) for item in value)
 
 
+def is_interval(value):
+    return type(value) is int and 1 <= value <= MAX_INTERVAL_S
+
+
+def check_status(status):
+    require(isinstance(status, dict), "status must be an object")
+    numbers = dict(status)
+    require(numbers.pop("state", None) in ("ok", "degraded"), "state must be ok or degraded")
+    require(is_list_of(str, numbers.pop("problems", None)), "problems must be a list of names")
+    require(numbers.pop("network", None) in ("none", "wired", "wifi"), "network must be none, wired or wifi")
+    require(is_interval(numbers.get("send_interval_s")), "send_interval_s must be 1 to %d" % MAX_INTERVAL_S)
+    for name, value in numbers.items():
+        require(name not in ("device", "seen_utc_ms"), "%s is for the server to fill in" % name)
+        require(is_reading(value), "%s must be a number or null" % name)
+
+
 def parse_upload(body):
     upload = parse_object(body)
     check_device(upload)
     require(matches("[0-9a-f]{8}", upload.get("boot")), "boot must be 8 hex digits")
+    check_status(upload.get("status"))
     samples = upload.get("samples")
     require(isinstance(samples, list) and len(samples) <= MAX_SAMPLES_PER_UPLOAD,
             "samples must be a list of at most %d" % MAX_SAMPLES_PER_UPLOAD)
@@ -101,7 +123,7 @@ def parse_upload(body):
 
 def is_action(name, value):
     if name in SETTINGS:
-        return type(value) is int and 1 <= value <= MAX_INTERVAL_S
+        return is_interval(value)
     return name == "sample_now" and value is True
 
 
@@ -150,6 +172,8 @@ class Store:
             for status in ("done", "rejected"):
                 db.executemany("UPDATE commands SET status = ? WHERE id = ? AND device = ? AND status = 'waiting'",
                                [(status, command_id, device) for command_id in upload[status]])
+            db.execute("INSERT OR REPLACE INTO statuses VALUES (?, ?, ?)",
+                       (device, int(time.time() * 1000), json.dumps(upload["status"])))
             self._note_boot(db, device, upload["boot"])
             rows = db.execute("SELECT id, actions FROM commands WHERE device = ? AND status = 'waiting' "
                               "ORDER BY number LIMIT ?", (device, MAX_COMMANDS_PER_REPLY))
@@ -191,6 +215,22 @@ class Store:
             rows = db.execute("SELECT json FROM samples ORDER BY utc_ms DESC, rowid DESC LIMIT ?", (limit,))
             return [json.loads(text) for text, in rows]
 
+    def statuses(self):
+        """The latest status of every board, which is offline if it has gone quiet."""
+        now_ms = time.time() * 1000
+        with self._transaction() as db:
+            rows = db.execute("SELECT device, seen_utc_ms, json FROM statuses ORDER BY device").fetchall()
+            found = [dict(json.loads(text), device=device, seen_utc_ms=seen) for device, seen, text in rows]
+            for status in found:
+                if now_ms - status["seen_utc_ms"] > 1000 * self._longest_silence_s(db, status):
+                    status["state"] = "offline"
+            return found
+
+    def _longest_silence_s(self, db, status):
+        # It may have been told to call less often since it wrote this status.
+        told = self._settings(db, status["device"], ("waiting",)).get("set_send_interval_s", 0)
+        return max(MIN_SILENCE_S, MISSED_CALLS * max(told, status["send_interval_s"]))
+
     def latest_commands(self, limit):
         with self._transaction() as db:
             rows = db.execute("SELECT id, device, status, actions FROM commands ORDER BY number DESC LIMIT ?",
@@ -211,6 +251,10 @@ def get_samples(store, _body, query):
     return {"samples": store.latest_samples(parse_limit(query, 100))}
 
 
+def get_status(store, _body, _query):
+    return {"devices": store.statuses()}
+
+
 def post_command(store, body, _query):
     return {"id": store.add_command(*parse_command(body))}
 
@@ -222,6 +266,7 @@ def get_commands(store, _body, query):
 ROUTES = {
     ("POST", "/v1/samples"): ("device", post_samples),
     ("GET", "/v1/samples"): ("admin", get_samples),
+    ("GET", "/v1/status"): ("admin", get_status),
     ("POST", "/v1/commands"): ("admin", post_command),
     ("GET", "/v1/commands"): ("admin", get_commands),
 }

@@ -6,6 +6,13 @@
 /* The two ways to reach the network. network.c provides them on the board;
  * tests/fake_platform.c provides them on the Mac. */
 
+typedef enum
+{
+    NETWORK_NONE,
+    NETWORK_WIRED,
+    NETWORK_WIFI,
+} network_link_t;
+
 /* Send traffic through the wired port. False if it has no cable or address. */
 bool network_use_wired(void);
 

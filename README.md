@@ -43,6 +43,12 @@ wires and put the jumper back; the board does not run with `JP9` open.
 
 This leaves out the Ethernet chip, flash, LEDs, debugger and sensors.
 
+## Status
+
+The last console line of each round is the state of the whole board: `ok`, or
+`degraded` and what is wrong, such as `degraded XT-107, clock`. The messages to
+the server carry it too; [docs/api.md](docs/api.md) lists what it holds.
+
 ## Time
 
 The board asks an internet time server for UTC every 10 minutes. It uses the

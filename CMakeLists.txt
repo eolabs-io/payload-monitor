@@ -30,6 +30,7 @@ mcux_add_source(
             src/ntp.c
             src/sample.c
             src/sample_queue.c
+            src/system_status.c
             src/time_sync.c
             src/tt101.c
             src/tt102_pt103_mt104.c

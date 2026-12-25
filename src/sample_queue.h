@@ -13,6 +13,7 @@ typedef struct
 {
     uint32_t oldest; /* sequence number of the first one waiting */
     uint32_t count;
+    uint32_t lost; /* since power-up, because the queue was full */
     sample_t samples[SAMPLE_QUEUE_CAPACITY];
 } sample_queue_t;
 

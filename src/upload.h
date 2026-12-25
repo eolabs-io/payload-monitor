@@ -4,6 +4,7 @@
 #include "control.h"
 #include "ntp.h"
 #include "sample_queue.h"
+#include "system_status.h"
 
 /* The messages exchanged with the server; docs/api.md describes them. */
 
@@ -23,10 +24,10 @@ typedef struct
     uint32_t next_sequence; /* the first reading after them */
 } upload_t;
 
-/* Write a request with the oldest waiting readings, if any, and the results of
- * commands. Returns false if the clock has not been set yet. */
+/* Write a request with the board's status, the oldest waiting readings, if any,
+ * and the results of commands. Returns false if the clock has not been set yet. */
 bool upload_build(upload_t *upload, const device_id_t *id, const sample_queue_t *queue, const utc_clock_t *clock,
-                  const control_t *control);
+                  const control_t *control, const system_status_t *status);
 
 /* Take in the server's reply: forget the readings it saved and carry out its
  * commands. Returns false, changing nothing, unless it saved every reading. */

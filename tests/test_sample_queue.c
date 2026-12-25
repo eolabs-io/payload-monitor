@@ -3,7 +3,7 @@
 
 static sample_queue_t queue;
 
-void setUp(void) { queue.oldest = 0; queue.count = 0; }
+void setUp(void) { queue.oldest = 0; queue.count = 0; queue.lost = 0; }
 void tearDown(void) {}
 
 /* Push readings whose uptime equals their sequence number. */
@@ -36,10 +36,12 @@ static void test_a_full_queue_drops_only_the_oldest(void)
 {
     push(0, SAMPLE_QUEUE_CAPACITY);
     expect_waiting(0, SAMPLE_QUEUE_CAPACITY);
+    TEST_ASSERT_EQUAL_INT32(0, queue.lost);
     push(SAMPLE_QUEUE_CAPACITY, 1);
     expect_waiting(1, SAMPLE_QUEUE_CAPACITY);
     push(SAMPLE_QUEUE_CAPACITY + 1U, 1);
     expect_waiting(2, SAMPLE_QUEUE_CAPACITY);
+    TEST_ASSERT_EQUAL_INT32(2, queue.lost);
 }
 
 static void test_forgets_what_was_sent(void)
@@ -47,6 +49,7 @@ static void test_forgets_what_was_sent(void)
     push(0, 5);
     sample_queue_discard_before(&queue, 3);
     expect_waiting(3, 2);
+    TEST_ASSERT_EQUAL_INT32(0, queue.lost);
     push(5, 1);
     expect_waiting(3, 3);
 }

@@ -7,6 +7,7 @@ import socket
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 import simulate
 import starfall_server
@@ -22,8 +23,13 @@ def sample(number, boot=BOOT, **readings):
                 **readings)
 
 
+def board_status(**changes):
+    return dict({"state": "ok", "problems": [], "network": "wired", "uptime_s": 61, "clock_age_s": 42, "waiting": 1,
+                 "lost": 0, "sample_interval_s": 1, "send_interval_s": 10}, **changes)
+
+
 def upload(*samples, **changes):
-    return dict({"device": "SF1", "boot": BOOT, "samples": list(samples), "done": [], "rejected": []}, **changes)
+    return dict({"device": "SF1", "boot": BOOT, "status": board_status(), "samples": list(samples), "done": [], "rejected": []}, **changes)
 
 
 class ServerCase(unittest.TestCase):
@@ -76,6 +82,17 @@ class ServerCase(unittest.TestCase):
         status, reply = self.request("GET", "/v1/samples" + query)
         self.assertEqual(200, status, reply)
         return reply["samples"]
+
+    def devices(self, now=None):
+        """The status of each board, as seen at `now`."""
+        with mock.patch("time.time", return_value=now) if now else contextlib.nullcontext():
+            status, reply = self.request("GET", "/v1/status")
+        self.assertEqual(200, status, reply)
+        return reply["devices"]
+
+    def send_at(self, now, body):
+        with mock.patch("time.time", return_value=now):
+            return self.send_ok(body)
 
     def statuses(self):
         return {c["id"]: c["status"] for c in self.request("GET", "/v1/commands")[1]["commands"]}
@@ -136,6 +153,18 @@ class ServerTest(ServerCase):
             "infinite": json.dumps(upload(good)).replace("23.437", "1e999"),
             "done type": upload(good, done="cmd-1"), "done item type": upload(good, done=[1]),
             "rejected type": upload(good, rejected=None),
+            "no status": {k: v for k, v in upload(good).items() if k != "status"},
+            "status type": upload(good, status=[]),
+            "unknown state": upload(good, status=board_status(state="offline")),
+            "problems type": upload(good, status=board_status(problems="XT-107")),
+            "problem type": upload(good, status=board_status(problems=[1])),
+            "unknown network": upload(good, status=board_status(network="5G")),
+            "send interval too long": upload(good, status=board_status(send_interval_s=3601)),
+            "send interval missing": upload(good, status={k: v for k, v in board_status().items()
+                                                          if k != "send_interval_s"}),
+            "text in status": upload(good, status=board_status(lost="none")),
+            "status names a board": upload(good, status=board_status(device=2)),
+            "status says when": upload(good, status=board_status(seen_utc_ms=2)),
         }
         for name, body in bad_bodies.items():
             with self.subTest(name):
@@ -143,6 +172,42 @@ class ServerTest(ServerCase):
                 self.assertEqual(400, status)
                 self.assertTrue(reply["error"])
         self.assertEqual([], self.stored())
+        self.assertEqual([], self.devices())
+
+    # Status
+
+    def test_shows_the_latest_status_of_each_board(self):
+        poorly = board_status(state="degraded", problems=["XT-107"], clock_age_s=None)
+        self.send_at(1000, upload())
+        self.send_at(1010.5, upload(status=poorly))
+        self.send_at(1011, upload(device="SF2"))
+        self.assertEqual([dict(poorly, device="SF1", seen_utc_ms=1010500),
+                          dict(board_status(), device="SF2", seen_utc_ms=1011000)], self.devices(1012))
+
+    def test_the_status_survives_a_restart(self):
+        self.send_at(1000, upload())
+        self.stop()
+        self.start()
+        self.assertEqual("ok", self.devices(1001)[0]["state"])
+
+    def test_a_silent_board_is_offline_until_it_calls_again(self):
+        poorly = board_status(state="degraded", problems=["XT-107"], send_interval_s=20)
+        self.send_at(1000, upload(status=poorly))
+        self.assertEqual("degraded", self.devices(1060)[0]["state"])
+        self.assertEqual(dict(poorly, state="offline", device="SF1", seen_utc_ms=1000000), self.devices(1060.1)[0])
+        self.send_at(1070, upload())
+        self.assertEqual("ok", self.devices(1071)[0]["state"])
+
+    def test_a_fast_board_gets_30_seconds(self):
+        self.send_at(1000, upload(status=board_status(send_interval_s=1)))
+        self.assertEqual("ok", self.devices(1030)[0]["state"])
+        self.assertEqual("offline", self.devices(1030.1)[0]["state"])
+
+    def test_a_board_told_to_call_less_often_is_not_offline(self):
+        self.command(set_send_interval_s=600)
+        self.send_at(1000, upload())
+        self.assertEqual("ok", self.devices(1700)[0]["state"])
+        self.assertEqual("offline", self.devices(2801)[0]["state"])
 
     def test_the_newest_reading_is_first_even_if_it_arrived_first(self):
         self.send_ok(upload(sample(5)))
@@ -334,6 +399,12 @@ class BoardAndServerTest(ServerCase):
         latest = self.stored()[0]
         self.assertEqual(23.09, latest["TT-101_degC"])
         self.assertIsNone(latest["XT-107X_uT"])
+
+    def test_the_status_arrives(self):
+        self.exchange()
+        status = self.devices()[0]
+        self.assertEqual(("degraded", ["XT-107"], "wired"), (status["state"], status["problems"], status["network"]))
+        self.assertEqual((9, 10, 0), (status["uptime_s"], status["waiting"], status["lost"]))
 
     def test_a_lost_reply_causes_no_gaps_or_repeats(self):
         self.exchange(lose_reply=True)

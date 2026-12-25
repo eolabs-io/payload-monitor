@@ -39,6 +39,7 @@ static route_t wifi;
 static wifi_state_t wifi_state;
 static volatile bool started;
 static const char *volatile wifi_status = "not needed";
+static volatile network_link_t in_use = NETWORK_NONE;
 
 /* For both of these the caller holds the network lock. */
 static void remember_name_servers(route_t *route)
@@ -106,6 +107,17 @@ bool network_wired_ready(void)
     return started && has_address(wired.port);
 }
 
+network_link_t network_link(void)
+{
+    const network_link_t link = in_use;
+
+    if (link == NETWORK_NONE)
+    {
+        return NETWORK_NONE;
+    }
+    return has_address((link == NETWORK_WIRED) ? wired.port : wifi.port) ? link : NETWORK_NONE;
+}
+
 const char *network_wired_status(void)
 {
     if (network_wired_ready())
@@ -129,6 +141,7 @@ bool network_use_wired(void)
     LOCK_TCPIP_CORE();
     take(&wired);
     UNLOCK_TCPIP_CORE();
+    in_use = NETWORK_WIRED;
     return true;
 }
 
@@ -198,6 +211,7 @@ bool network_use_wifi(void)
     LOCK_TCPIP_CORE();
     take(&wifi);
     UNLOCK_TCPIP_CORE();
+    in_use = NETWORK_WIFI;
     return true;
 }
 

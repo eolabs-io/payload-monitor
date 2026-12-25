@@ -14,6 +14,7 @@
 #include "ur108.h"
 #include "tt101.h"
 #include "sample.h"
+#include "system_status.h"
 #include "task.h"
 
 /* Sizes are in 4-byte words. Building a report takes about 2.3 KB. */
@@ -53,10 +54,12 @@ static void publish(const sample_t *sample)
     const sample_text_t report = sample_to_report(sample);
     const sample_text_t row    = sample_to_csv(sample);
     const bool logged          = ur108_append(&ur108, SAMPLE_CSV_HEADER, row.text);
+    const system_status_t status = system_status(sample, logged, network_link());
 
     PRINTF("%sUR-108    %s\r\n", report.text, logged ? "saved" : "not saved");
-    PRINTF("Wired     %s\r\nWi-Fi     %s\r\nSync      %s\r\n\r\n", network_wired_status(), network_wifi_status(),
+    PRINTF("Wired     %s\r\nWi-Fi     %s\r\nSync      %s\r\n", network_wired_status(), network_wifi_status(),
            network_time_status());
+    PRINTF("Status    %s %s\r\n\r\n", system_state_name(&status), system_problems(&status, "", ", ").text);
 }
 
 static void sensor_task(void *unused)

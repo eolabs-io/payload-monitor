@@ -10,12 +10,16 @@
 
 static sample_queue_t queue;
 static control_t control;
+static utc_clock_t clock_now = {.has_utc = true};
+
+static system_status_t status;
 
 static void take_sample(int64_t now_ms)
 {
     const int32_t wobble  = (int32_t)((now_ms / 1000) % 60);
     const sample_t sample = {
         .uptime_ms = now_ms,
+        .has_utc = true, .utc_ms = utc_from_uptime(&clock_now, now_ms),
         .has_tt101 = true, .tt101_millicelsius = 23000 + (10 * wobble),
         .has_tt102_pt103_mt104 = true, .tt102_pt103_mt104 = {22000 + wobble, 100650 + wobble, 45000 - wobble},
         .has_vt105_st106 = true, .vt105_st106 = {{118, -49, 9806}, {100, -200, wobble}},
@@ -24,6 +28,7 @@ static void take_sample(int64_t now_ms)
         .has_et110_it111_jt112 = true, .et110_it111_jt112 = {3301, 120000 + (1000 * wobble), 396120 + (3301 * wobble)},
         /* XT-107 is "unplugged". */
     };
+    status = system_status(&sample, true, NETWORK_WIRED);
     sample_queue_push(&queue, &sample);
 }
 
@@ -31,7 +36,6 @@ int main(int argc, char **argv)
 {
     static upload_t upload;
     static char reply[4096];
-    utc_clock_t clock     = {.has_utc = true};
     int64_t now_ms        = 0;
     int64_t next_ms       = 0;
 
@@ -41,7 +45,7 @@ int main(int argc, char **argv)
         return 2;
     }
     const device_id_t id  = {argv[1], argv[2]};
-    clock.utc_at_start_ms = strtoll(argv[3], NULL, 10);
+    clock_now.utc_at_start_ms = strtoll(argv[3], NULL, 10);
     control               = control_start();
     for (;;)
     {
@@ -57,7 +61,7 @@ int main(int argc, char **argv)
             take_sample(next_ms);
         }
         now_ms = send_ms;
-        (void)upload_build(&upload, &id, &queue, &clock, &control);
+        (void)upload_build(&upload, &id, &queue, &clock_now, &control, &status);
         (void)printf("%s\n", upload.json);
         (void)fflush(stdout);
         if (fgets(reply, sizeof reply, stdin) == NULL)

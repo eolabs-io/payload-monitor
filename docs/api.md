@@ -17,6 +17,10 @@ nothing is saved. In both cases the board keeps its readings and tries again.
 {
   "device": "SF1",
   "boot": "8f3a21c4",
+  "status": {
+    "state": "degraded", "problems": ["XT-107"], "network": "wired", "uptime_s": 1043, "clock_age_s": 42,
+    "waiting": 1, "lost": 0, "sample_interval_s": 1, "send_interval_s": 10
+  },
   "samples": [
     {"id": "SF1-8f3a21c4-1042", "utc_ms": 1798135401007, "TT-101_degC": 23.437, "MT-104_%RH": null}
   ],
@@ -26,6 +30,7 @@ nothing is saved. In both cases the board keeps its readings and tries again.
 ```
 
 - `boot`: 8 hex digits chosen at random at each power-up.
+- `status`: the board as it is now; see [Status](#status).
 - `samples`: oldest first, at most 20 from the board (the server accepts 100). It may
   be empty: the board also calls to collect commands.
 - `id`: device, boot and a counter. The server ignores an id it already has,
@@ -43,6 +48,28 @@ Reply:
   already were. The board forgets them only if this equals the number it sent.
 - `commands`: at most 8, oldest first. Each is repeated in every reply until the
   board lists it in `done` or `rejected`.
+
+## Status
+
+| Name | Meaning |
+|---|---|
+| `state` | `ok`, or `degraded` if there is any problem |
+| `problems` | tags of the instruments not working ([TAGS.md](../TAGS.md)), and `clock` if it is not set or was last synced over an hour ago |
+| `network` | the connection in use: `wired`, `wifi` (the backup) or `none` |
+| `uptime_s` | time since power-up |
+| `clock_age_s` | time since the clock was last synced, or `null` |
+| `waiting` | readings not yet sent, including those in this request |
+| `lost` | readings dropped since power-up because too many were waiting |
+| `sample_interval_s`, `send_interval_s` | the settings in use |
+
+## `GET /v1/status` (admin key)
+
+`{"devices": [{"device": "SF1", "seen_utc_ms": 1798135402311, "state": "ok", ...}]}`: the latest status of
+each board and when it arrived, by the server's clock.
+
+A board cannot report that it is off, so the server changes `state` to
+`offline` after 3 missed calls (at least 30 seconds). The rest then shows how
+it was when last heard.
 
 ## Commands
 

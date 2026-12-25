@@ -5,6 +5,7 @@ void sample_queue_push(sample_queue_t *queue, const sample_t *sample)
     if (queue->count == SAMPLE_QUEUE_CAPACITY)
     {
         sample_queue_discard_before(queue, queue->oldest + 1U);
+        queue->lost++;
     }
     queue->samples[(queue->oldest + queue->count) % SAMPLE_QUEUE_CAPACITY] = *sample;
     queue->count++;
