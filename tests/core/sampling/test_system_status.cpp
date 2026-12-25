@@ -12,7 +12,9 @@ extern "C" void setUp(void)
         .uptime_ms = 61000,
         .utc = Sample::Utc{0, 42},
         .tt101_millicelsius = 0,
-        .tt102_pt103_mt104 = Tt102Pt103Mt104::Reading{},
+        .tt102_millicelsius = 0,
+        .pt103_pascals = 0,
+        .mt104_millipercent = 0,
         .vt105_st106 = Vt105St106::Reading{},
         .xt107_nanotesla = Vector3{},
         .at109 = At109::Reading{},
@@ -44,8 +46,14 @@ static void test_names_each_missing_reading_by_its_tag(void)
     sample.tt101_millicelsius.reset();
     expect("degraded", "TT-101", true);
     setUp();
-    sample.tt102_pt103_mt104.reset();
-    expect("degraded", "TT-102, PT-103, MT-104", true);
+    sample.tt102_millicelsius.reset();
+    expect("degraded", "TT-102", true);
+    setUp();
+    sample.pt103_pascals.reset();
+    expect("degraded", "PT-103", true);
+    setUp();
+    sample.mt104_millipercent.reset();
+    expect("degraded", "MT-104", true);
     setUp();
     sample.vt105_st106.reset();
     expect("degraded", "VT-105, ST-106", true);

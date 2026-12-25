@@ -3,9 +3,9 @@ mcux_add_source(
     SOURCES main.cpp
             starfall.cpp
             core/instruments/at109.cpp
+            core/instruments/bme280.cpp
             core/instruments/ina228.cpp
             core/instruments/tt101.cpp
-            core/instruments/tt102_pt103_mt104.cpp
             core/instruments/ur108.cpp
             core/instruments/vt105_st106.cpp
             core/instruments/xt107.cpp

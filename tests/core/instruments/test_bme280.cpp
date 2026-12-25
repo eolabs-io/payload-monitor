@@ -1,4 +1,4 @@
-#include "core/instruments/tt102_pt103_mt104.hpp"
+#include "core/instruments/bme280.hpp"
 #include "core/sampling/sample.hpp"
 #include "support/fake_hardware.hpp"
 #include "support/take.hpp"
@@ -21,8 +21,8 @@ static const uint8_t calibration_high[7] = {0x6A, 0x01, 0x00, 0x13, 0x29, 0x03, 
 
 static FakeI2cBus bus;
 static FakeTimer timer;
-static std::optional<Tt102Pt103Mt104> sensor;
-static Tt102Pt103Mt104::Reading reading;
+static std::optional<Bme280> sensor;
+static Bme280::Reading reading;
 
 static void set_raw(uint32_t pressure, uint32_t temperature, uint32_t humidity)
 {
@@ -45,24 +45,24 @@ extern "C" void setUp(void)
     memcpy(&device->regs[0xE1], calibration_high, sizeof calibration_high);
     set_raw(415148, 519888, 30000);
     sensor.emplace(bus, timer);
-    reading = Tt102Pt103Mt104::Reading{1, 2, 3};
+    reading = Bme280::Reading{1, 2, 3};
 }
 extern "C" void tearDown(void) {}
 
 static void assert_reading(int32_t millicelsius, int32_t pascals, int32_t humidity)
 {
     TEST_ASSERT_TRUE(take(*sensor, reading));
-    TEST_ASSERT_EQUAL_INT32(millicelsius, reading.tt102_millicelsius);
-    TEST_ASSERT_EQUAL_INT32(pascals, reading.pt103_pascals);
-    TEST_ASSERT_EQUAL_INT32(humidity, reading.mt104_millipercent);
+    TEST_ASSERT_EQUAL_INT32(millicelsius, reading.millicelsius);
+    TEST_ASSERT_EQUAL_INT32(pascals, reading.pascals);
+    TEST_ASSERT_EQUAL_INT32(humidity, reading.millipercent);
 }
 
 static void assert_no_reading(void)
 {
     TEST_ASSERT_FALSE(take(*sensor, reading));
-    TEST_ASSERT_EQUAL_INT32(1, reading.tt102_millicelsius);
-    TEST_ASSERT_EQUAL_INT32(2, reading.pt103_pascals);
-    TEST_ASSERT_EQUAL_INT32(3, reading.mt104_millipercent);
+    TEST_ASSERT_EQUAL_INT32(1, reading.millicelsius);
+    TEST_ASSERT_EQUAL_INT32(2, reading.pascals);
+    TEST_ASSERT_EQUAL_INT32(3, reading.millipercent);
 }
 
 static void test_matches_bosch_at_room_temperature(void)
@@ -115,7 +115,7 @@ static void test_rejects_a_different_chip(void)
 static void test_rejects_a_different_chip_swapped_in_later(void)
 {
     assert_reading(25080, 100653, 54997);
-    reading = Tt102Pt103Mt104::Reading{1, 2, 3};
+    reading = Bme280::Reading{1, 2, 3};
     bus.device(ADDRESS).connected = false;
     assert_no_reading();
     bus.device(ADDRESS).connected = true;
@@ -166,19 +166,30 @@ static void test_starts_again_after_a_replacement(void)
 {
     assert_reading(25080, 100653, 54997);
     bus.device(ADDRESS).connected = false;
-    reading = Tt102Pt103Mt104::Reading{1, 2, 3};
+    reading = Bme280::Reading{1, 2, 3};
     assert_no_reading();
     bus.device(ADDRESS).connected = true;
     bus.device(ADDRESS).regs[0x88] = 0x60; /* a different unit's calibration */
     TEST_ASSERT_TRUE(take(*sensor, reading));
-    TEST_ASSERT_TRUE(reading.tt102_millicelsius != 25080);
+    TEST_ASSERT_TRUE(reading.millicelsius != 25080);
 }
 
-static void test_adds_its_reading_to_a_sample(void)
+static void test_gives_each_tag_its_own_value(void)
 {
     Sample sample;
     sensor->read_into(sample);
-    TEST_ASSERT_TRUE(sample.tt102_pt103_mt104.has_value());
+    TEST_ASSERT_TRUE(sample.tt102_millicelsius && sample.pt103_pascals && sample.mt104_millipercent);
+    TEST_ASSERT_EQUAL_INT32(25080, *sample.tt102_millicelsius);
+    TEST_ASSERT_EQUAL_INT32(100653, *sample.pt103_pascals);
+    TEST_ASSERT_EQUAL_INT32(54997, *sample.mt104_millipercent);
+}
+
+static void test_leaves_its_tags_empty_without_a_reading(void)
+{
+    Sample sample;
+    bus.device(ADDRESS).connected = false;
+    sensor->read_into(sample);
+    TEST_ASSERT_FALSE(sample.tt102_millicelsius || sample.pt103_pascals || sample.mt104_millipercent);
 }
 
 int main(void)
@@ -196,6 +207,7 @@ int main(void)
     RUN_EXAMPLE(test_rejects_blank_calibration, __LINE__);
     RUN_EXAMPLE(test_recovers_from_a_failure_at_any_step, __LINE__);
     RUN_EXAMPLE(test_starts_again_after_a_replacement, __LINE__);
-    RUN_EXAMPLE(test_adds_its_reading_to_a_sample, __LINE__);
+    RUN_EXAMPLE(test_gives_each_tag_its_own_value, __LINE__);
+    RUN_EXAMPLE(test_leaves_its_tags_empty_without_a_reading, __LINE__);
     return UnityEnd();
 }

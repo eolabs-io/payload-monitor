@@ -4,9 +4,9 @@
 #include <array>
 
 #include "core/instruments/at109.hpp"
+#include "core/instruments/bme280.hpp"
 #include "core/instruments/ina228.hpp"
 #include "core/instruments/tt101.hpp"
-#include "core/instruments/tt102_pt103_mt104.hpp"
 #include "core/instruments/vt105_st106.hpp"
 #include "hal/board_i2c_bus.hpp"
 #include "hal/board_timer.hpp"
@@ -31,7 +31,7 @@ private:
     BoardTimer timer_;
 
     Tt101 tt101_{bus_};
-    Tt102Pt103Mt104 tt102_pt103_mt104_{bus_, timer_};
+    Bme280 bme280_{bus_, timer_};
     Vt105St106 vt105_st106_{bus_, timer_};
     Xt107 xt107_{bus_, timer_};
     Ina228 ina228_{bus_, timer_};
@@ -39,7 +39,7 @@ private:
     Ur108 ur108_{bus_};
     /* In the order they are read, with AT-109 last because it can take most of a
      * second. */
-    std::array<Sensor *, 6> sensors_ = {&tt101_, &tt102_pt103_mt104_, &vt105_st106_,
+    std::array<Sensor *, 6> sensors_ = {&tt101_, &bme280_, &vt105_st106_,
                                         &xt107_, &ina228_, &at109_};
 
     Network network_{WIFI_SSID, WIFI_PASSWORD};

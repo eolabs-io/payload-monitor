@@ -33,9 +33,9 @@ bool clock_wrong(const Sample &sample, bool)
 
 constexpr std::array<Problem, SystemStatus::problem_count> all_problems = {{
     {"TT-101", missing<&Sample::tt101_millicelsius>},
-    {"TT-102", missing<&Sample::tt102_pt103_mt104>},
-    {"PT-103", missing<&Sample::tt102_pt103_mt104>},
-    {"MT-104", missing<&Sample::tt102_pt103_mt104>},
+    {"TT-102", missing<&Sample::tt102_millicelsius>},
+    {"PT-103", missing<&Sample::pt103_pascals>},
+    {"MT-104", missing<&Sample::mt104_millipercent>},
     {"VT-105", missing<&Sample::vt105_st106>},
     {"ST-106", missing<&Sample::vt105_st106>},
     {"XT-107", missing<&Sample::xt107_nanotesla>},

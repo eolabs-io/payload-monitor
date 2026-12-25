@@ -6,7 +6,6 @@
 #include <optional>
 
 #include "core/instruments/at109.hpp"
-#include "core/instruments/tt102_pt103_mt104.hpp"
 #include "core/instruments/vector3.hpp"
 #include "core/instruments/vt105_st106.hpp"
 #include "core/sampling/format.hpp"
@@ -35,7 +34,9 @@ struct Sample
     int64_t uptime_ms = 0;
     std::optional<Utc> utc;
     std::optional<int32_t> tt101_millicelsius;
-    std::optional<Tt102Pt103Mt104::Reading> tt102_pt103_mt104;
+    std::optional<int32_t> tt102_millicelsius;
+    std::optional<int32_t> pt103_pascals;
+    std::optional<int32_t> mt104_millipercent;
     std::optional<Vt105St106::Reading> vt105_st106;
     std::optional<Vector3> xt107_nanotesla;
     std::optional<At109::Reading> at109;

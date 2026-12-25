@@ -1,5 +1,5 @@
-#ifndef TT102_PT103_MT104_HPP
-#define TT102_PT103_MT104_HPP
+#ifndef BME280_HPP
+#define BME280_HPP
 
 #include <cstdint>
 #include <optional>
@@ -8,18 +8,18 @@
 #include "core/interfaces/sensor.hpp"
 #include "core/interfaces/timer.hpp"
 
-/* TT-102 air temperature, PT-103 air pressure and MT-104 moisture / humidity:
- * the BME280 on SparkFun SEN-15440. */
-class Tt102Pt103Mt104 final : public Sensor
+/* The BME280 on SparkFun SEN-15440: TT-102 air temperature, PT-103 air pressure
+ * and MT-104 moisture / humidity. */
+class Bme280 final : public Sensor
 {
 public:
-    constexpr Tt102Pt103Mt104(I2cBus &bus, Timer &timer) : chip_(bus, 0x77), timer_(timer) {}
+    constexpr Bme280(I2cBus &bus, Timer &timer) : chip_(bus, 0x77), timer_(timer) {}
 
     struct Reading
     {
-        int32_t tt102_millicelsius;
-        int32_t pt103_pascals;
-        int32_t mt104_millipercent;
+        int32_t millicelsius;
+        int32_t pascals;
+        int32_t millipercent;
     };
 
     /* Factory calibration, named as in Bosch's datasheet. */

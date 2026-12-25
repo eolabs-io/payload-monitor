@@ -1,4 +1,4 @@
-#include "core/instruments/tt102_pt103_mt104.hpp"
+#include "core/instruments/bme280.hpp"
 
 #include <algorithm>
 
@@ -7,8 +7,8 @@
 
 namespace
 {
-using Calibration = Tt102Pt103Mt104::Calibration;
-using Reading     = Tt102Pt103Mt104::Reading;
+using Calibration = Bme280::Calibration;
+using Reading     = Bme280::Reading;
 
 namespace reg
 {
@@ -131,14 +131,14 @@ std::optional<Reading> convert(const Calibration &c, Raw raw)
         return std::nullopt;
     }
     return Reading{
-        .tt102_millicelsius = static_cast<int32_t>(millicelsius),
-        .pt103_pascals      = static_cast<int32_t>(pressure),
-        .mt104_millipercent = static_cast<int32_t>(humidity_millipercent(c, raw.humidity, fine)),
+        .millicelsius = static_cast<int32_t>(millicelsius),
+        .pascals      = static_cast<int32_t>(pressure),
+        .millipercent = static_cast<int32_t>(humidity_millipercent(c, raw.humidity, fine)),
     };
 }
 } // namespace
 
-std::optional<Calibration> Tt102Pt103Mt104::start()
+std::optional<Calibration> Bme280::start()
 {
     if (chip_.read_byte(reg::chip_id) != chip_id)
     {
@@ -157,7 +157,7 @@ std::optional<Calibration> Tt102Pt103Mt104::start()
     return parse_calibration(*low, *high);
 }
 
-std::optional<Reading> Tt102Pt103Mt104::measure(const Calibration &calibration)
+std::optional<Reading> Bme280::measure(const Calibration &calibration)
 {
     /* The humidity setting only takes effect once the measure register is written. */
     if (!chip_.write(reg::ctrl_humidity, humidity_x1) || !chip_.write(reg::ctrl_measure, all_x1_one_shot))
@@ -169,7 +169,7 @@ std::optional<Reading> Tt102Pt103Mt104::measure(const Calibration &calibration)
     return data ? convert(calibration, parse_raw(*data)) : std::nullopt;
 }
 
-std::optional<Reading> Tt102Pt103Mt104::read()
+std::optional<Reading> Bme280::read()
 {
     if (!calibration_)
     {
@@ -183,7 +183,12 @@ std::optional<Reading> Tt102Pt103Mt104::read()
     return reading;
 }
 
-void Tt102Pt103Mt104::read_into(Sample &sample)
+void Bme280::read_into(Sample &sample)
 {
-    sample.tt102_pt103_mt104 = read();
+    if (const auto reading = read())
+    {
+        sample.tt102_millicelsius = reading->millicelsius;
+        sample.pt103_pascals      = reading->pascals;
+        sample.mt104_millipercent = reading->millipercent;
+    }
 }

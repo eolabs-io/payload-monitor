@@ -6,7 +6,6 @@ namespace
 {
 constexpr unsigned pascals_as_bar = 5; /* 1 bar is 100000 Pa */
 
-using Air    = Tt102Pt103Mt104::Reading;
 using Motion = Vt105St106::Reading;
 
 /* The value found by following Path into one sensor's reading, if there is one. */
@@ -27,9 +26,9 @@ std::optional<int32_t> light(const Sample &sample)
 
 constexpr std::array<Sample::Column, 29> Sample::columns = {{
     {"TT-101_degC", 3, get<&Sample::tt101_millicelsius>},
-    {"TT-102_degC", 3, get<&Sample::tt102_pt103_mt104, &Air::tt102_millicelsius>},
-    {"PT-103_bar", pascals_as_bar, get<&Sample::tt102_pt103_mt104, &Air::pt103_pascals>},
-    {"MT-104_%RH", 3, get<&Sample::tt102_pt103_mt104, &Air::mt104_millipercent>},
+    {"TT-102_degC", 3, get<&Sample::tt102_millicelsius>},
+    {"PT-103_bar", pascals_as_bar, get<&Sample::pt103_pascals>},
+    {"MT-104_%RH", 3, get<&Sample::mt104_millipercent>},
     {"VT-105X_m/s2", 3, get<&Sample::vt105_st106, &Motion::vt105_mm_per_s2, &Vector3::x>},
     {"VT-105Y_m/s2", 3, get<&Sample::vt105_st106, &Motion::vt105_mm_per_s2, &Vector3::y>},
     {"VT-105Z_m/s2", 3, get<&Sample::vt105_st106, &Motion::vt105_mm_per_s2, &Vector3::z>},
@@ -176,9 +175,9 @@ Sample::Lines Sample::report() const
 
     add_time(out, utc);
     add_line(out, "TT-101", tt101_millicelsius, 3, 1, " degC");
-    add_line(out, "TT-102", get<&Sample::tt102_pt103_mt104, &Air::tt102_millicelsius>(*this), 3, 1, " degC");
-    add_line(out, "PT-103", get<&Sample::tt102_pt103_mt104, &Air::pt103_pascals>(*this), pascals_as_bar, 4, " bar");
-    add_line(out, "MT-104", get<&Sample::tt102_pt103_mt104, &Air::mt104_millipercent>(*this), 3, 1, " %RH");
+    add_line(out, "TT-102", tt102_millicelsius, 3, 1, " degC");
+    add_line(out, "PT-103", pt103_pascals, pascals_as_bar, 4, " bar");
+    add_line(out, "MT-104", mt104_millipercent, 3, 1, " %RH");
     add_line(out, "VT-105", motion ? std::optional(motion->vt105_mm_per_s2) : std::nullopt, 2, " m/s2");
     add_line(out, "ST-106", motion ? std::optional(motion->st106_mdps) : std::nullopt, 1, " deg/s");
     add_line(out, "XT-107", xt107_nanotesla, 1, " uT");
