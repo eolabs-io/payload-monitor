@@ -78,6 +78,19 @@ static void create_tasks(void)
     }
 }
 
+/* Never returns. */
+static void run_tasks(void)
+{
+    vTaskStartScheduler();
+
+    /* Only reached if FreeRTOS could not start. There is nothing to go back to,
+     * so stop here. */
+    PRINTF("Scheduler did not start\r\n");
+    for (;;)
+    {
+    }
+}
+
 int main(void)
 {
     /* Pins, clocks and the debug console (USB serial, 115200 baud). */
@@ -85,8 +98,5 @@ int main(void)
     platform_init();
 
     create_tasks();
-    vTaskStartScheduler();
-    for (;;)
-    {
-    }
+    run_tasks();
 }
