@@ -69,17 +69,22 @@ static void sensor_task(void *unused)
     }
 }
 
+static void create_tasks(void)
+{
+    if ((xTaskCreate(sensor_task, "sensors", TASK_STACK, NULL, SENSOR_PRIORITY, NULL) != pdPASS) ||
+        (xTaskCreate(network_time_task, "time", TASK_STACK, NULL, TIME_PRIORITY, NULL) != pdPASS))
+    {
+        PRINTF("Not enough memory to start\r\n");
+    }
+}
+
 int main(void)
 {
     /* Pins, clocks and the debug console (USB serial, 115200 baud). */
     BOARD_InitHardware();
     platform_init();
 
-    if ((xTaskCreate(sensor_task, "sensors", TASK_STACK, NULL, SENSOR_PRIORITY, NULL) != pdPASS) ||
-        (xTaskCreate(network_time_task, "time", TASK_STACK, NULL, TIME_PRIORITY, NULL) != pdPASS))
-    {
-        PRINTF("Not enough memory to start\r\n");
-    }
+    create_tasks();
     vTaskStartScheduler();
     for (;;)
     {
