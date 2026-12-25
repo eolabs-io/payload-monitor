@@ -1,5 +1,5 @@
-#ifndef STARFALL_HPP
-#define STARFALL_HPP
+#ifndef PAYLOAD_MONITOR_HPP
+#define PAYLOAD_MONITOR_HPP
 
 #include <array>
 
@@ -17,12 +17,12 @@
 #include "wifi_settings.hpp"
 
 /* The whole application: every part of it, and how they are connected. */
-class Starfall
+class PayloadMonitor
 {
 public:
-    constexpr Starfall() = default;
-    Starfall(const Starfall &)            = delete; /* its parts refer to each other */
-    Starfall &operator=(const Starfall &) = delete;
+    constexpr PayloadMonitor() = default;
+    PayloadMonitor(const PayloadMonitor &)            = delete; /* its parts refer to each other */
+    PayloadMonitor &operator=(const PayloadMonitor &) = delete;
 
     /* Call once, after BOARD_InitHardware. */
     [[noreturn]] void run();

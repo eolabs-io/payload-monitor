@@ -1,4 +1,4 @@
-"""Tests for starfall_server.py, through real HTTP requests."""
+"""Tests for payload_monitor_server.py, through real HTTP requests."""
 import contextlib
 import http.client
 import json
@@ -10,7 +10,7 @@ import unittest
 from unittest import mock
 
 import simulate
-import starfall_server
+import payload_monitor_server
 
 DEVICE_KEY = "device-key-for-tests-only"
 ADMIN_KEY = "admin-key-for-tests-only"
@@ -43,7 +43,8 @@ class ServerCase(unittest.TestCase):
         self.addCleanup(self.stop)
 
     def start(self):
-        self.server = starfall_server.make_server("127.0.0.1", 0, self.database, DEVICE_KEY, ADMIN_KEY, quiet=True)
+        self.server = payload_monitor_server.make_server(
+            "127.0.0.1", 0, self.database, DEVICE_KEY, ADMIN_KEY, quiet=True)
         self.thread = threading.Thread(target=self.server.serve_forever, args=(0.01,))
         self.thread.start()
 
@@ -235,7 +236,7 @@ class ServerTest(ServerCase):
     def test_needs_two_different_long_keys(self):
         for keys in (("", ADMIN_KEY), (DEVICE_KEY, "short"), (ADMIN_KEY, ADMIN_KEY)):
             with self.assertRaises(ValueError):
-                starfall_server.make_server("127.0.0.1", 0, ":memory:", *keys)
+                payload_monitor_server.make_server("127.0.0.1", 0, ":memory:", *keys)
 
     # Commands
 

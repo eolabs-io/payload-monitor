@@ -1,4 +1,4 @@
-#include "starfall.hpp"
+#include "payload_monitor.hpp"
 
 #include "hal/fault.h"
 #include "fsl_debug_console.h"
@@ -10,7 +10,7 @@ constexpr UBaseType_t recorder_priority = tskIDLE_PRIORITY + 1;
 constexpr UBaseType_t time_priority     = tskIDLE_PRIORITY + 2;
 } // namespace
 
-void Starfall::run()
+void PayloadMonitor::run()
 {
     bus_.start();
     if (!recorder_.start("sensors", recorder_priority) || !time_keeper_.start("time", time_priority))

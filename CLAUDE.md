@@ -1,4 +1,4 @@
-# starfall
+# payload-monitor
 
 Firmware for the NXP FRDM-RW612. See `README.md` for layout and build steps.
 
@@ -10,10 +10,10 @@ do not say they are C go through `app/hal/network/nxp_network.hpp` or `extern "C
 
 - Write objects, not C in C++: state is private to the class that owns it, and
   objects are given what they use in their constructor. The only global object is
-  `starfall`. Free functions are for stateless helpers and C callbacks.
+  `payload_monitor`. Free functions are for stateless helpers and C callbacks.
 - `app/core/` reaches hardware through interfaces (`I2cBus`, `Timer`, `Connection`,
   `TimeServer`, `UtcSource`). A new sensor derives from `Sensor` and joins the
-  list in `app/starfall.hpp`.
+  list in `app/payload_monitor.hpp`.
 - Something that may be missing is a `std::optional`, not a flag and a value.
 - No memory from the heap in our code, apart from cJSON; text goes in `Text<Size>`.
 - Types are `CamelCase`; functions, variables and constants are `snake_case`.

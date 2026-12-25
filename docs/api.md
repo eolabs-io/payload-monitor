@@ -1,7 +1,7 @@
 # Server API, version 1
 
 The board (`app/core/messaging/upload.cpp`, `app/core/messaging/control.cpp`) and the server
-(`server/starfall_server.py`) both follow this page.
+(`server/payload_monitor_server.py`) both follow this page.
 
 Every request carries a key: `Authorization: Bearer <key>`. There are two keys:
 

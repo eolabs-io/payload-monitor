@@ -1,6 +1,6 @@
 /* NXP's settings for its Wi-Fi example, except where noted. */
-#ifndef STARFALL_FREERTOS_CONFIG_H
-#define STARFALL_FREERTOS_CONFIG_H
+#ifndef PAYLOAD_MONITOR_FREERTOS_CONFIG_H
+#define PAYLOAD_MONITOR_FREERTOS_CONFIG_H
 
 #include "hal/fault.h"
 

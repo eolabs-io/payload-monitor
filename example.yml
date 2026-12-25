@@ -1,11 +1,11 @@
 # Describes this project to NXP's tools. Our build does not read it. To check it:
 #   west list_project -p <this file> --validate      (from the SDK folder)
-starfall:
+payload_monitor:
   section-type: freestanding_application
   contents:
-    project-root-path: boards/${board}/starfall
+    project-root-path: boards/${board}/payload_monitor
     document:
-      name: starfall
+      name: payload_monitor
       category: demo_apps
       brief: Records temperature, pressure, humidity, motion, magnetic field,
         light and power readings to an SD card and the console, with UTC time

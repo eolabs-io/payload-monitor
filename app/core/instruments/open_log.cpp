@@ -14,7 +14,7 @@ constexpr uint8_t sync      = 0x11;
 
 constexpr uint8_t status_card_ready = 0x01;
 constexpr uint8_t status_file_open  = 0x08;
-constexpr std::string_view file_name = "STARFALL.CSV";
+constexpr std::string_view file_name = "PAYLOAD.CSV";
 } // namespace
 
 bool OpenLog::write(uint8_t reg, std::string_view text)

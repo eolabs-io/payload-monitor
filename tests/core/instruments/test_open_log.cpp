@@ -56,7 +56,7 @@ static void test_writes_the_header_once_then_each_line(void)
 {
     TEST_ASSERT_TRUE(logger->append(HEADER, "1,2\r\n"));
     TEST_ASSERT_TRUE(logger->append(HEADER, "3,4\r\n"));
-    TEST_ASSERT_EQUAL_STRING("STARFALL.CSV", file_name);
+    TEST_ASSERT_EQUAL_STRING("PAYLOAD.CSV", file_name);
     TEST_ASSERT_EQUAL_STRING(HEADER "1,2\r\n3,4\r\n", contents);
 }
 

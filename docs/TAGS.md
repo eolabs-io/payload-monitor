@@ -1,6 +1,6 @@
 # Tag legend
 
-Every measurement and device on Starfall has one tag, used in the code, the
+Every measurement and device on the payload monitor has one tag, used in the code, the
 log, the console and drawings.
 
 ![Instrument tags and wiring designators](legend.svg)
@@ -78,7 +78,7 @@ is an assembly.
 `MT` here always means Moisture / Humidity Transmitter. IEEE 315 also uses `MT`
 for a measuring transducer; we do not.
 
-ISO 1219 covers hydraulic and pneumatic circuits. Starfall has none, so no ISO
+ISO 1219 covers hydraulic and pneumatic circuits. The payload monitor has none, so no ISO
 1219 codes are used.
 
 ## Rules

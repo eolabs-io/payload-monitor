@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 if [ ! -f keys.env ]; then
     (
         umask 077
-        echo "STARFALL_DEVICE_KEY=$(openssl rand -hex 32)" >keys.new
-        echo "STARFALL_ADMIN_KEY=$(openssl rand -hex 32)" >>keys.new
+        echo "PAYLOAD_MONITOR_DEVICE_KEY=$(openssl rand -hex 32)" >keys.new
+        echo "PAYLOAD_MONITOR_ADMIN_KEY=$(openssl rand -hex 32)" >>keys.new
         mv keys.new keys.env
     )
     echo "Made new keys in server/keys.env"
@@ -15,4 +15,4 @@ fi
 set -a
 . ./keys.env
 set +a
-exec python3 starfall_server.py
+exec python3 payload_monitor_server.py

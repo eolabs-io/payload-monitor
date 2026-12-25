@@ -11,7 +11,7 @@ class OpenLog
 public:
     constexpr explicit OpenLog(I2cBus &bus) : bus_(bus) {}
 
-    /* Append a line to STARFALL.CSV on the microSD card, writing the header first
+    /* Append a line to PAYLOAD.CSV on the microSD card, writing the header first
      * whenever the file has just been opened. Returns false if there is no logger
      * or no card; the next call opens it again. */
     bool append(const char *header, const char *line);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Receives readings from Starfall boards and passes commands back to them.
+"""Receives readings from payload monitor boards and passes commands back to them.
 
 docs/api.md describes the messages. Start it with ./server/run_server.sh. It
 speaks plain HTTP: on a public server, put an HTTPS proxy in front of it.
@@ -329,7 +329,7 @@ class Handler(BaseHTTPRequestHandler):
             super().log_message(*args)
 
 
-class StarfallServer(ThreadingHTTPServer):
+class PayloadMonitorServer(ThreadingHTTPServer):
     def __init__(self, address, store, keys, quiet):
         self.store, self.keys, self.quiet = store, keys, quiet
         super().__init__(address, Handler)
@@ -348,14 +348,15 @@ class StarfallServer(ThreadingHTTPServer):
 def make_server(host, port, database, device_key, admin_key, quiet=False):
     if min(len(device_key), len(admin_key)) < MIN_KEY_LENGTH or device_key == admin_key:
         raise ValueError("needs two different keys of at least %d characters" % MIN_KEY_LENGTH)
-    return StarfallServer((host, port), Store(database), {"device": device_key, "admin": admin_key}, quiet)
+    return PayloadMonitorServer((host, port), Store(database), {"device": device_key, "admin": admin_key}, quiet)
 
 
 def main():
-    host = os.environ.get("STARFALL_HOST", "127.0.0.1")  # this computer only
-    port = int(os.environ.get("STARFALL_PORT", "8080"))
-    server = make_server(host, port, os.environ.get("STARFALL_DATABASE", "starfall.db"),
-                         os.environ.get("STARFALL_DEVICE_KEY", ""), os.environ.get("STARFALL_ADMIN_KEY", ""))
+    host = os.environ.get("PAYLOAD_MONITOR_HOST", "127.0.0.1")  # this computer only
+    port = int(os.environ.get("PAYLOAD_MONITOR_PORT", "8080"))
+    server = make_server(host, port, os.environ.get("PAYLOAD_MONITOR_DATABASE", "payload_monitor.db"),
+                         os.environ.get("PAYLOAD_MONITOR_DEVICE_KEY", ""),
+                         os.environ.get("PAYLOAD_MONITOR_ADMIN_KEY", ""))
     print("Listening on http://%s:%d" % (host, port), flush=True)
     try:
         server.serve_forever()

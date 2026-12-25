@@ -34,7 +34,7 @@ private:
     const char *password_;
     /* What NXP's software calls the network. Not const only because its
      * functions do not promise to leave it alone. */
-    char label_[9]                    = "starfall";
+    char label_[8]                    = "payload";
     State state_                      = State::not_started;
     std::atomic<const char *> status_ = "not needed";
 };

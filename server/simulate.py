@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a pretend board that sends readings to a Starfall server.
+"""Run a pretend board that sends readings to a payload monitor server.
 
     ./server/run_simulator.sh http://localhost:8080
 """
@@ -53,7 +53,7 @@ def post(url, key, body):
 
 def main():
     program, url = sys.argv[1], sys.argv[2].rstrip("/")
-    key = os.environ["STARFALL_DEVICE_KEY"]
+    key = os.environ["PAYLOAD_MONITOR_DEVICE_KEY"]
     board = SimulatedBoard(program)
     while True:
         request = board.next_request()

@@ -1,7 +1,7 @@
 # Our code. test.sh finds new files by itself; the board build needs them listed.
 mcux_add_source(
     SOURCES main.cpp
-            starfall.cpp
+            payload_monitor.cpp
             core/instruments/bme280.cpp
             core/instruments/ina228.cpp
             core/instruments/ism330dhcx.cpp

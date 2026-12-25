@@ -1,8 +1,8 @@
-# starfall
+# payload-monitor
 
 Firmware for the NXP FRDM-RW612 in C++20, built on MCUXpresso SDK v26.12.00 (which is C). Once a
 second it reads every sensor, prints the results over USB serial (115200 baud)
-and appends a row to `STARFALL.CSV` on the OpenLog's microSD card.
+and appends a row to `PAYLOAD.CSV` on the OpenLog's microSD card.
 
 ## Devices
 
@@ -86,11 +86,11 @@ The first run makes a device key and an admin key in `server/keys.env`, which
 git ignores. To read the latest readings, or change how often it samples:
 
     . server/keys.env
-    curl -H "Authorization: Bearer $STARFALL_ADMIN_KEY" "http://127.0.0.1:8080/v1/samples?limit=5"
-    curl -H "Authorization: Bearer $STARFALL_ADMIN_KEY" http://127.0.0.1:8080/v1/commands \
+    curl -H "Authorization: Bearer $PAYLOAD_MONITOR_ADMIN_KEY" "http://127.0.0.1:8080/v1/samples?limit=5"
+    curl -H "Authorization: Bearer $PAYLOAD_MONITOR_ADMIN_KEY" http://127.0.0.1:8080/v1/commands \
         -d '{"device": "SF1", "set_sample_interval_s": 10}'
 
-Readings are kept in `server/starfall.db` (SQLite). The server uses plain HTTP
+Readings are kept in `server/payload_monitor.db` (SQLite). The server uses plain HTTP
 and answers only this computer. Before it goes on the internet it needs HTTPS in
 front of it, or anyone on the way could read the keys.
 
@@ -102,8 +102,8 @@ light twice a second until it is reset. The console says where it failed.
 ## Layout
 
     app/                    our C++ code
-      main.cpp              starts the hardware, then the one Starfall object
-      starfall.hpp          every object, and how they are connected: start here
+      main.cpp              starts the hardware, then the one PayloadMonitor object
+      payload_monitor.hpp   every object, and how they are connected: start here
       core/                 no NXP or FreeRTOS code, so it also runs on a Mac
         interfaces/         what core needs from the board: I2cBus, Timer, ...
         instruments/        one class per chip, named by its tags
@@ -135,7 +135,7 @@ build does not need it.
     ./build.sh                  # flash_debug
     ./build.sh flash_release
 
-Output: `build/firmware/starfall.elf` and `build/firmware/starfall.bin`.
+Output: `build/firmware/payload_monitor.elf` and `build/firmware/payload_monitor.bin`.
 
 ## Test
 
