@@ -1,139 +1,161 @@
 #include "et110_it111_jt112.h"
 
-#include <stddef.h>
+#include "bytes.h"
+#include "i2c_device.h"
 
-#include "platform.h"
+namespace
+{
+using Totals = Et110It111Jt112::Totals;
 
-#define ADDRESS         0x40U
-#define REG_CONFIG      0x00U
-#define REG_MEASURE     0x01U
-#define REG_CALIBRATION 0x02U
-#define REG_VOLTAGE     0x05U
-#define REG_ENERGY      0x09U
-#define REG_CHARGE      0x0AU
-#define REG_MAKER       0x3EU
-#define REG_PART        0x3FU
-
-#define MAKER_TI        0x5449U
-#define PART_INA228     0x228U /* followed by a 4-bit version */
-
-/* The finer of its two ranges: 40.96 mV across the 0.015 ohm shunt is 2.7 A. */
-#define CONFIG_FINE     0x0010U
-/* Current and voltage in turn, 0.54 ms each, all the time. The voltage register
- * holds the average of 16. */
-#define MEASURE_ALWAYS  0xB92AU
-/* Makes one count of current 5 uA: 13107.2e6 x 5e-6 x 0.015 x 4. One count of
- * charge is then 5 uC, and one of energy 16 x 3.2 x 5 = 256 uJ. */
-#define CALIBRATION     3932U
-#define UC_PER_COUNT    5
-#define UJ_PER_COUNT    256
-
-#define SETTLE_MS       20U /* more than one average of 16 */
-#define FIRST_MS        100U
-
-#define TOTAL_SIZE      5U /* bytes */
-#define TOTAL_MASK      0xFFFFFFFFFFULL
-#define TOTAL_SIGN      0x8000000000LL
+constexpr I2cDevice chip{0x40};
 
 /* Registers are 2, 3 or 5 bytes, high byte first. */
-static bool read_register(uint8_t reg, size_t size, uint64_t *value)
+namespace reg
 {
-    uint8_t raw[TOTAL_SIZE];
+constexpr uint8_t config      = 0x00;
+constexpr uint8_t measure     = 0x01;
+constexpr uint8_t calibration = 0x02;
+constexpr uint8_t voltage     = 0x05;
+constexpr uint8_t energy      = 0x09;
+constexpr uint8_t charge      = 0x0A;
+constexpr uint8_t maker       = 0x3E;
+constexpr uint8_t part        = 0x3F;
+} // namespace reg
 
-    if (!i2c_read(ADDRESS, reg, raw, size))
+constexpr uint64_t maker_ti    = 0x5449;
+constexpr uint64_t part_ina228 = 0x228; /* followed by a 4-bit version */
+
+/* The finer of its two ranges: 40.96 mV across the 0.015 ohm shunt is 2.7 A. */
+constexpr uint16_t config_fine = 0x0010;
+/* Current and voltage in turn, 0.54 ms each, all the time. The voltage register
+ * holds the average of 16. */
+constexpr uint16_t measure_always = 0xB92A;
+/* Makes one count of current 5 uA: 13107.2e6 x 5e-6 x 0.015 x 4. One count of
+ * charge is then 5 uC, and one of energy 16 x 3.2 x 5 = 256 uJ. */
+constexpr uint16_t calibration = 3932;
+constexpr int64_t uc_per_count = 5;
+constexpr int64_t uj_per_count = 256;
+
+constexpr uint32_t settle_ms = 20; /* more than one average of 16 */
+constexpr uint32_t first_ms  = 100;
+
+constexpr uint64_t total_mask = 0xFFFFFFFFFF; /* totals are 40 bits */
+constexpr int64_t total_sign  = 0x8000000000;
+
+template <size_t Size>
+std::optional<uint64_t> read_number(uint8_t reg)
+{
+    const auto raw = chip.read<Size>(reg);
+
+    return raw ? std::optional(big_number(*raw)) : std::nullopt;
+}
+
+bool write_number(uint8_t reg, uint16_t value)
+{
+    return chip.write(reg, std::array{static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value)});
+}
+
+bool is_the_right_chip()
+{
+    if (read_number<2>(reg::maker) != maker_ti)
     {
         return false;
     }
-    *value = 0;
-    for (size_t i = 0; i < size; i++)
+    const auto part = read_number<2>(reg::part);
+    return part && ((*part >> 4) == part_ina228);
+}
+
+std::optional<Totals> read_totals()
+{
+    const int64_t now_ms = uptime_ms();
+    const auto energy    = read_number<5>(reg::energy);
+
+    if (!energy)
     {
-        *value = (*value << 8) | raw[i];
+        return std::nullopt;
     }
-    return true;
-}
-
-static bool write_register(uint8_t reg, uint16_t value)
-{
-    const uint8_t raw[] = {(uint8_t)(value >> 8), (uint8_t)value};
-
-    return i2c_write(ADDRESS, reg, raw, sizeof raw);
-}
-
-static bool is_the_right_chip(void)
-{
-    uint64_t maker;
-    uint64_t part;
-
-    return read_register(REG_MAKER, 2U, &maker) && (maker == MAKER_TI) && read_register(REG_PART, 2U, &part) &&
-           ((part >> 4) == PART_INA228);
-}
-
-static bool read_totals(et110_it111_jt112_t *totals)
-{
-    totals->read_ms = uptime_ms();
-    return read_register(REG_ENERGY, TOTAL_SIZE, &totals->energy) &&
-           read_register(REG_CHARGE, TOTAL_SIZE, &totals->charge);
-}
-
-static bool start(et110_it111_jt112_t *sensor)
-{
-    if (!is_the_right_chip() || !write_register(REG_CONFIG, CONFIG_FINE) ||
-        !write_register(REG_CALIBRATION, CALIBRATION) || !write_register(REG_MEASURE, MEASURE_ALWAYS))
+    const auto charge = read_number<5>(reg::charge);
+    if (!charge)
     {
-        return false;
+        return std::nullopt;
     }
-    delay_ms(SETTLE_MS);
-    if (!read_totals(sensor))
+    return Totals{now_ms, *energy, *charge};
+}
+
+std::optional<Totals> start()
+{
+    if (!is_the_right_chip() || !write_number(reg::config, config_fine) ||
+        !write_number(reg::calibration, calibration) || !write_number(reg::measure, measure_always))
     {
-        return false;
+        return std::nullopt;
     }
-    delay_ms(FIRST_MS);
-    return true;
+    delay_ms(settle_ms);
+    const auto totals = read_totals();
+    if (totals)
+    {
+        delay_ms(first_ms);
+    }
+    return totals;
 }
 
 /* It forgets its settings if it loses power, and its totals start again. */
-static bool still_set_up(void)
+bool still_set_up()
 {
-    uint64_t measure;
-
-    return read_register(REG_MEASURE, 2U, &measure) && (measure == MEASURE_ALWAYS);
+    return read_number<2>(reg::measure) == measure_always;
 }
 
 /* How much a 40-bit total has grown, even if it wrapped round. */
-static int64_t growth(uint64_t from, uint64_t to)
+int64_t growth(uint64_t from, uint64_t to)
 {
-    return (int64_t)((to - from) & TOTAL_MASK);
+    return static_cast<int64_t>((to - from) & total_mask);
 }
 
 /* Charge falls while current flows backwards. */
-static int64_t signed_growth(uint64_t from, uint64_t to)
+int64_t signed_growth(uint64_t from, uint64_t to)
 {
-    return (growth(from, to) ^ TOTAL_SIGN) - TOTAL_SIGN;
+    return (growth(from, to) ^ total_sign) - total_sign;
 }
+} // namespace
 
-static bool measure(et110_it111_jt112_t *sensor, et110_it111_jt112_reading_t *reading)
+std::optional<Et110It111Jt112::Reading> Et110It111Jt112::measure()
 {
-    et110_it111_jt112_t now = {};
-    uint64_t voltage;
-    int64_t elapsed_ms;
-
-    if (!still_set_up() || !read_register(REG_VOLTAGE, 3U, &voltage) || !read_totals(&now))
+    if (!still_set_up())
     {
-        return false;
+        return std::nullopt;
     }
-    elapsed_ms = now.read_ms - sensor->read_ms;
-    *reading   = et110_it111_jt112_reading_t{
+    const auto voltage = read_number<3>(reg::voltage);
+    if (!voltage)
+    {
+        return std::nullopt;
+    }
+    const auto now = read_totals();
+    if (!now)
+    {
+        return std::nullopt;
+    }
+    const int64_t elapsed_ms = now->read_ms - last_->read_ms;
+    const int64_t charge_uc  = signed_growth(last_->charge, now->charge) * uc_per_count;
+    const int64_t energy_uj  = growth(last_->energy, now->energy) * uj_per_count;
+
+    last_ = now;
+    return Reading{
         /* 20 bits of 195.3125 uV, which is 25/128 mV, above 4 unused bits. */
-        .et110_millivolts = (int32_t)((((voltage >> 4) * 25U) + 64U) / 128U),
-        .it111_microamps  = (int32_t)(signed_growth(sensor->charge, now.charge) * UC_PER_COUNT * 1000 / elapsed_ms),
-        .jt112_microwatts = (int32_t)(growth(sensor->energy, now.energy) * UJ_PER_COUNT * 1000 / elapsed_ms),
+        .et110_millivolts = static_cast<int32_t>((((*voltage >> 4) * 25) + 64) / 128),
+        .it111_microamps  = static_cast<int32_t>(charge_uc * 1000 / elapsed_ms),
+        .jt112_microwatts = static_cast<int32_t>(energy_uj * 1000 / elapsed_ms),
     };
-    *sensor = now;
-    return true;
 }
 
-bool et110_it111_jt112_read(et110_it111_jt112_t *sensor, et110_it111_jt112_reading_t *reading)
+std::optional<Et110It111Jt112::Reading> Et110It111Jt112::read()
 {
-    sensor->started = (sensor->started || start(sensor)) && measure(sensor, reading);
-    return sensor->started;
+    if (!last_)
+    {
+        last_ = start();
+    }
+    const auto reading = last_ ? measure() : std::nullopt;
+    if (!reading)
+    {
+        last_.reset();
+    }
+    return reading;
 }

@@ -1,10 +1,8 @@
 #include "time_sync.h"
 
-#include "network.h"
-
-static bool ask(void)
+static bool ask()
 {
-    for (int tries = 0; tries < TIME_SYNC_TRIES; tries++)
+    for (int tries = 0; tries < time_sync_tries; tries++)
     {
         if (network_ask_time())
         {
@@ -14,17 +12,17 @@ static bool ask(void)
     return false;
 }
 
-time_sync_t time_sync(void)
+NetworkLink time_sync()
 {
     if (network_use_wired() && ask())
     {
         network_leave_wifi();
-        return TIME_SYNCED_WIRED;
+        return NetworkLink::wired;
     }
     if (network_use_wifi() && ask())
     {
-        return TIME_SYNCED_WIFI;
+        return NetworkLink::wifi;
     }
     network_leave_wifi(); /* so that the next attempt joins afresh */
-    return TIME_NOT_SYNCED;
+    return NetworkLink::none;
 }

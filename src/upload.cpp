@@ -1,113 +1,102 @@
 #include "upload.h"
 
-#include "format.h"
+#include <algorithm>
+#include <memory>
 
-#define append(upload, ...) append_text((upload)->json, sizeof (upload)->json, __VA_ARGS__)
-
-static void append_reading(upload_t *upload, const char *name, bool present, int32_t value, unsigned places)
+static unsigned long as_long(uint32_t value)
 {
-    const decimal_text_t number = format_decimal(value, places, places);
-
-    append(upload, ",\"%s\":%s", name, present ? number.text : "null");
+    return value; /* what %lu prints, on the board and on a Mac */
 }
 
-static void append_sample(upload_t *upload, const device_id_t *id, uint32_t sequence, const sample_t *sample,
-                          const utc_clock_t *clock)
+void Upload::append_sample(const DeviceId &id, uint32_t sequence, const Sample &sample, const UtcClock &clock)
 {
-    const int64_t utc_ms = sample->has_utc ? sample->utc_ms : utc_from_uptime(clock, sample->uptime_ms);
+    const int64_t utc_ms = sample.utc ? sample.utc->ms : clock.utc(sample.uptime_ms);
 
     /* The time is in two parts because the board's C library cannot print
      * 64-bit numbers. */
-    append(upload, "%s{\"id\":\"%s-%s-%lu\",\"utc_ms\":%lu%03lu", (upload->count > 0U) ? "," : "", id->device,
-           id->boot, (unsigned long)sequence, (unsigned long)(utc_ms / 1000), (unsigned long)(utc_ms % 1000));
-#define APPEND_READING(name, present, value, places) \
-    append_reading(upload, name, sample->present, sample->value, places);
-    SAMPLE_READINGS(APPEND_READING)
-    append(upload, "}");
+    json_.append("%s{\"id\":\"%s-%s-%lu\",\"utc_ms\":%lu%03lu", (count_ > 0) ? "," : "", id.device, id.boot,
+                 as_long(sequence), static_cast<unsigned long>(utc_ms / 1000),
+                 static_cast<unsigned long>(utc_ms % 1000));
+    for (const Column &column : sample_columns)
+    {
+        const auto value = column.value(sample);
+
+        json_.append(",\"%s\":%s", column.name,
+                     value ? format_decimal(*value, column.places, column.places).c_str() : "null");
+    }
+    json_.append("}");
 }
 
-/* A clock that was never set has no age. */
-static void append_clock_age(upload_t *upload, const system_status_t *status)
+void Upload::append_status(const SystemStatus &status, const SampleQueue &queue, const Settings &settings)
 {
-    if (status->has_clock)
+    json_.append(",\"status\":{\"state\":\"%s\",\"problems\":[%s],\"network\":\"%s\",\"uptime_s\":%lu",
+                 status.state(), status.problem_names("\"", ",").c_str(), network_link_name(status.network),
+                 as_long(status.uptime_s));
+    if (status.clock_age_s)
     {
-        append(upload, ",\"clock_age_s\":%lu", (unsigned long)status->clock_age_s);
+        json_.append(",\"clock_age_s\":%lu", as_long(*status.clock_age_s));
     }
     else
     {
-        append(upload, ",\"clock_age_s\":null");
+        json_.append(",\"clock_age_s\":null");
     }
-}
-
-static void append_status(upload_t *upload, const system_status_t *status, const sample_queue_t *queue,
-                          const control_t *control)
-{
-    append(upload, ",\"status\":{\"state\":\"%s\",\"problems\":[%s],\"network\":\"%s\",\"uptime_s\":%lu",
-           system_state_name(status), system_problems(status, "\"", ",").text, network_link_name(status->network),
-           (unsigned long)status->uptime_s);
-    append_clock_age(upload, status);
-    append(upload, ",\"waiting\":%lu,\"lost\":%lu,\"sample_interval_s\":%lu,\"send_interval_s\":%lu}",
-           (unsigned long)queue->count, (unsigned long)queue->lost, (unsigned long)control->sample_interval_s,
-           (unsigned long)control->send_interval_s);
+    json_.append(",\"waiting\":%lu,\"lost\":%lu,\"sample_interval_s\":%lu,\"send_interval_s\":%lu}",
+                 as_long(queue.count()), as_long(queue.lost()), as_long(settings.sample_interval_s),
+                 as_long(settings.send_interval_s));
 }
 
 /* The ids of unreported commands that were, or were not, rejected. */
-static void append_results(upload_t *upload, const char *name, const control_t *control, bool rejected)
+void Upload::append_results(const char *name, const Control &control, bool rejected)
 {
     const char *separator = "";
 
-    append(upload, ",\"%s\":[", name);
-    for (uint32_t i = 0; i < COMMANDS_REMEMBERED; i++)
+    json_.append(",\"%s\":[", name);
+    for (size_t age = 0; age < Control::remembered; age++)
     {
-        const command_result_t *result = &control->results[(control->next_result + i) % COMMANDS_REMEMBERED];
+        const Control::Result &result = control.result(age);
 
-        if ((result->id[0] != '\0') && !result->reported && (result->rejected == rejected))
+        if ((result.id[0] != '\0') && !result.reported && (result.rejected == rejected))
         {
-            append(upload, "%s\"%s\"", separator, result->id);
+            json_.append("%s\"%s\"", separator, result.id);
             separator = ",";
         }
     }
-    append(upload, "]");
+    json_.append("]");
 }
 
-bool upload_build(upload_t *upload, const device_id_t *id, const sample_queue_t *queue, const utc_clock_t *clock,
-                  const control_t *control, const system_status_t *status)
+void Upload::build(const DeviceId &id, const SampleQueue &queue, const UtcClock &clock, const Control &control,
+                   const SystemStatus &status)
 {
-    if (!clock->has_utc)
+    const uint32_t wanted = std::min(queue.count(), batch_max);
+
+    json_.clear();
+    json_.append("{\"device\":\"%s\",\"boot\":\"%s\"", id.device, id.boot);
+    append_status(status, queue, control.settings);
+    json_.append(",\"samples\":[");
+    next_sequence_ = queue.oldest();
+    for (count_ = 0; count_ < wanted; count_++)
+    {
+        append_sample(id, next_sequence_, queue.at(next_sequence_), clock);
+        next_sequence_++;
+    }
+    json_.append("]");
+    append_results("done", control, false);
+    append_results("rejected", control, true);
+    json_.append("}");
+}
+
+bool Upload::accept(std::string_view reply, SampleQueue &queue, Control &control) const
+{
+    const std::unique_ptr<cJSON, decltype(&cJSON_Delete)> json(cJSON_ParseWithLength(reply.data(), reply.size()),
+                                                               cJSON_Delete);
+    const cJSON *saved = cJSON_GetObjectItemCaseSensitive(json.get(), "saved");
+
+    if (!cJSON_IsNumber(saved) || (saved->valuedouble != count_))
     {
         return false;
     }
-    upload->json[0]       = '\0';
-    upload->count         = 0;
-    upload->next_sequence = queue->oldest;
-    append(upload, "{\"device\":\"%s\",\"boot\":\"%s\"", id->device, id->boot);
-    append_status(upload, status, queue, control);
-    append(upload, ",\"samples\":[");
-    while ((upload->count < queue->count) && (upload->count < UPLOAD_BATCH_MAX))
-    {
-        append_sample(upload, id, upload->next_sequence, sample_queue_get(queue, upload->next_sequence), clock);
-        upload->count++;
-        upload->next_sequence++;
-    }
-    append(upload, "]");
-    append_results(upload, "done", control, false);
-    append_results(upload, "rejected", control, true);
-    append(upload, "}");
+    queue.discard_before(next_sequence_);
+    control.results_delivered();
+    control.handle(cJSON_GetObjectItemCaseSensitive(json.get(), "commands"));
     return true;
-}
-
-bool upload_accept(const upload_t *upload, const char *reply, size_t size, sample_queue_t *queue, control_t *control)
-{
-    cJSON *json        = cJSON_ParseWithLength(reply, size);
-    const cJSON *saved = cJSON_GetObjectItemCaseSensitive(json, "saved");
-    const bool all     = cJSON_IsNumber(saved) && (saved->valuedouble == (double)upload->count);
-
-    if (all)
-    {
-        sample_queue_discard_before(queue, upload->next_sequence);
-        control_results_delivered(control);
-        control_handle(control, cJSON_GetObjectItemCaseSensitive(json, "commands"));
-    }
-    cJSON_Delete(json);
-    return all;
 }

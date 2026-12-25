@@ -1,25 +1,26 @@
 #ifndef VT105_ST106_H
 #define VT105_ST106_H
 
-#include <stdbool.h>
+#include <optional>
 
 #include "vector3.h"
 
-/* Zero-initialise before first use. */
-typedef struct
+/* VT-105 acceleration and ST-106 rotation: the ISM330DHCX on SparkFun SEN-19895. */
+class Vt105St106
 {
-    bool started;
-} vt105_st106_t;
+public:
+    struct Reading
+    {
+        Vector3 vt105_mm_per_s2; /* up to +/-39.2 m/s2 (4 g) */
+        Vector3 st106_mdps;      /* thousandths of a degree/s, up to +/-500 */
+    };
 
-typedef struct
-{
-    vector3_t vt105_mm_per_s2; /* up to +/-39.2 m/s2 (4 g) */
-    vector3_t st106_mdps;      /* thousandths of a degree/s, up to +/-500 */
-} vt105_st106_reading_t;
+    /* Starts the sensor if needed. Nothing if it does not answer; the next call
+     * starts it again. */
+    std::optional<Reading> read();
 
-/* VT-105 acceleration and ST-106 rotation: the ISM330DHCX on SparkFun
- * SEN-19895. Starts the sensor if
- * needed. Returns false, leaving *reading unchanged, if it does not answer. */
-bool vt105_st106_read(vt105_st106_t *sensor, vt105_st106_reading_t *reading);
+private:
+    bool started_ = false;
+};
 
 #endif

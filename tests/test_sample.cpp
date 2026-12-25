@@ -9,30 +9,30 @@ extern "C" {
 extern "C" void setUp(void) {}
 extern "C" void tearDown(void) {}
 
-static const sample_t full = {
+static const Sample full = {
     .uptime_ms = 61000,
-    .has_utc = true, .utc_ms = 1798135401007LL, .utc_age_s = 42,
-    .has_tt101 = true, .tt101_millicelsius = 23437,
-    .has_tt102_pt103_mt104 = true, .tt102_pt103_mt104 = {-1250, 100653, 54997},
-    .has_vt105_st106 = true, .vt105_st106 = {{118, -49, 9806}, {100, -200, 50}},
-    .has_xt107 = true, .xt107_nanotesla = {20006, -10012, 43},
-    .has_at109 = true, .at109 = {{101, 202, 303, 404, 505, 606, 707, 808, 909, 1010, 1111, 1212, 980640}},
-    .has_et110_it111_jt112 = true, .et110_it111_jt112 = {3301, 123456, 407528},
+    .utc = Sample::Utc{1798135401007LL, 42},
+    .tt101_millicelsius = 23437,
+    .tt102_pt103_mt104 = Tt102Pt103Mt104::Reading{-1250, 100653, 54997},
+    .vt105_st106 = Vt105St106::Reading{{118, -49, 9806}, {100, -200, 50}},
+    .xt107_nanotesla = Vector3{20006, -10012, 43},
+    .at109 = At109::Reading{{101, 202, 303, 404, 505, 606, 707, 808, 909, 1010, 1111, 1212, 980640}},
+    .et110_it111_jt112 = Et110It111Jt112::Reading{3301, 123456, 407528},
 };
-static const sample_t empty = {.uptime_ms = 5};
+static const Sample empty = {.uptime_ms = 5};
 
-static sample_text_t shown;
+static SampleText shown;
 
-static const char *csv(const sample_t *sample)
+static const char *csv(const Sample *sample)
 {
-    shown = sample_to_csv(sample);
-    return shown.text;
+    shown = sample_to_csv(*sample);
+    return shown.c_str();
 }
 
-static const char *report(const sample_t *sample)
+static const char *report(const Sample *sample)
 {
-    shown = sample_to_report(sample);
-    return shown.text;
+    shown = sample_to_report(*sample);
+    return shown.c_str();
 }
 
 static int count(const char *text, char wanted)
@@ -60,8 +60,8 @@ static void test_csv_leaves_missing_readings_empty(void)
 
 static void test_csv_rows_line_up_with_the_header(void)
 {
-    TEST_ASSERT_EQUAL_INT32(count(SAMPLE_CSV_HEADER, ','), count(csv(&full), ','));
-    TEST_ASSERT_EQUAL_INT32(count(SAMPLE_CSV_HEADER, ','), count(csv(&empty), ','));
+    TEST_ASSERT_EQUAL_INT32(count(sample_csv_header(), ','), count(csv(&full), ','));
+    TEST_ASSERT_EQUAL_INT32(count(sample_csv_header(), ','), count(csv(&empty), ','));
 }
 
 static void test_report_shows_every_reading(void)
@@ -100,21 +100,21 @@ static void test_report_names_missing_sensors(void)
 
 static void test_the_widest_values_fit(void)
 {
-    const vector3_t widest = {INT32_MIN, INT32_MIN, INT32_MIN};
-    sample_t sample = {
+    const Vector3 widest = {INT32_MIN, INT32_MIN, INT32_MIN};
+    Sample sample = {
         .uptime_ms = UINT32_MAX,
-        .has_utc = true, .utc_ms = 4294967295999LL, .utc_age_s = UINT32_MAX,
-        .has_tt101 = true, .tt101_millicelsius = INT32_MIN,
-        .has_tt102_pt103_mt104 = true, .tt102_pt103_mt104 = {INT32_MIN, 110000, INT32_MIN},
-        .has_vt105_st106 = true, .vt105_st106 = {widest, widest},
-        .has_xt107 = true, .xt107_nanotesla = widest,
-        .has_at109 = true,
-        .has_et110_it111_jt112 = true, .et110_it111_jt112 = {INT32_MIN, INT32_MIN, INT32_MIN},
+        .utc = Sample::Utc{4294967295999LL, UINT32_MAX},
+        .tt101_millicelsius = INT32_MIN,
+        .tt102_pt103_mt104 = Tt102Pt103Mt104::Reading{INT32_MIN, 110000, INT32_MIN},
+        .vt105_st106 = Vt105St106::Reading{widest, widest},
+        .xt107_nanotesla = widest,
+        .at109 = At109::Reading{},
+        .et110_it111_jt112 = Et110It111Jt112::Reading{INT32_MIN, INT32_MIN, INT32_MIN},
     };
 
-    for (unsigned band = 0; band < AT109_BANDS; band++)
+    for (unsigned band = 0; band < At109::bands; band++)
     {
-        sample.at109.centicounts[band] = INT32_MIN;
+        sample.at109->centicounts[band] = INT32_MIN;
     }
     TEST_ASSERT_EQUAL_STRING("\r\n", strchr(csv(&sample), '\r'));
     TEST_ASSERT_EQUAL_STRING(" W\r\n", strstr(report(&sample), " W"));
@@ -131,7 +131,7 @@ static void test_the_legend_explains_every_logged_tag(void)
     TEST_ASSERT_TRUE(file != NULL);
     legend[fread(legend, 1, sizeof legend - 1U, file)] = '\0';
     (void)fclose(file);
-    for (const char *dash = strchr(SAMPLE_CSV_HEADER, '-'); dash != NULL; dash = strchr(dash + 1, '-'))
+    for (const char *dash = strchr(sample_csv_header(), '-'); dash != NULL; dash = strchr(dash + 1, '-'))
     {
         memcpy(&tag[3], dash - 2, 6);
         TEST_ASSERT_TRUE(strstr(legend, tag) != NULL);

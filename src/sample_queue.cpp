@@ -1,26 +1,21 @@
 #include "sample_queue.h"
 
-void sample_queue_push(sample_queue_t *queue, const sample_t *sample)
+void SampleQueue::push(const Sample &sample)
 {
-    if (queue->count == SAMPLE_QUEUE_CAPACITY)
+    if (count_ == capacity)
     {
-        sample_queue_discard_before(queue, queue->oldest + 1U);
-        queue->lost++;
+        discard_before(oldest_ + 1);
+        lost_++;
     }
-    queue->samples[(queue->oldest + queue->count) % SAMPLE_QUEUE_CAPACITY] = *sample;
-    queue->count++;
+    samples_[(oldest_ + count_) % capacity] = sample;
+    count_++;
 }
 
-const sample_t *sample_queue_get(const sample_queue_t *queue, uint32_t sequence)
+void SampleQueue::discard_before(uint32_t sequence)
 {
-    return &queue->samples[sequence % SAMPLE_QUEUE_CAPACITY];
-}
-
-void sample_queue_discard_before(sample_queue_t *queue, uint32_t sequence)
-{
-    if (sequence > queue->oldest)
+    if (sequence > oldest_)
     {
-        queue->count -= sequence - queue->oldest;
-        queue->oldest = sequence;
+        count_ -= sequence - oldest_;
+        oldest_ = sequence;
     }
 }

@@ -2,7 +2,7 @@
  * the Arduino and mikroBUS connectors. */
 #include "platform.h"
 
-#include <string.h>
+#include <algorithm>
 
 #include "FreeRTOS.h"
 #include "board_platform.h"
@@ -11,26 +11,26 @@
 #include "fsl_io_mux.h"
 #include "task.h"
 
-#define BUS      I2C2
-#define SDA_GPIO 16U
-#define SCL_GPIO 17U
+static I2C_Type *const bus         = I2C2;
+static constexpr uint32_t sda_gpio = 16;
+static constexpr uint32_t scl_gpio = 17;
 
-void platform_init(void)
+void platform_init()
 {
     i2c_master_config_t config;
 
     IO_MUX_SetPinMux(IO_MUX_FC2_I2C_16_17);
-    IO_MUX_SetPinConfig(SDA_GPIO, IO_MUX_PinConfigPullUp);
-    IO_MUX_SetPinConfig(SCL_GPIO, IO_MUX_PinConfigPullUp);
+    IO_MUX_SetPinConfig(sda_gpio, IO_MUX_PinConfigPullUp);
+    IO_MUX_SetPinConfig(scl_gpio, IO_MUX_PinConfigPullUp);
 
     CLOCK_AttachClk(kSFRO_to_FLEXCOMM2);
     I2C_MasterGetDefaultConfig(&config); /* 100 kHz */
-    I2C_MasterInit(BUS, &config, CLOCK_GetFlexCommClkFreq(2U));
+    I2C_MasterInit(bus, &config, CLOCK_GetFlexCommClkFreq(2U));
 }
 
 static bool transfer(i2c_master_transfer_t *request)
 {
-    const status_t status = I2C_MasterTransferBlocking(BUS, request);
+    const status_t status = I2C_MasterTransferBlocking(bus, request);
 
     if (status == kStatus_I2C_Timeout)
     {
@@ -42,7 +42,7 @@ static bool transfer(i2c_master_transfer_t *request)
 bool i2c_write(uint8_t address, uint8_t reg, const uint8_t *data, size_t size)
 {
     /* One buffer, because the SDK sends no STOP after a register on its own. */
-    uint8_t message[1U + I2C_WRITE_MAX];
+    uint8_t message[1 + i2c_write_max];
     i2c_master_transfer_t request = {
         .slaveAddress = address,
         .direction    = kI2C_Write,
@@ -50,15 +50,12 @@ bool i2c_write(uint8_t address, uint8_t reg, const uint8_t *data, size_t size)
         .dataSize     = 1U + size,
     };
 
-    if (size > I2C_WRITE_MAX)
+    if (size > i2c_write_max)
     {
         return false;
     }
     message[0] = reg;
-    if (size > 0U)
-    {
-        (void)memcpy(&message[1], data, size);
-    }
+    std::copy_n(data, size, &message[1]);
     return transfer(&request);
 }
 
@@ -94,10 +91,10 @@ void delay_ms(uint32_t milliseconds)
     vTaskDelay(pdMS_TO_TICKS(milliseconds) + 1U);
 }
 
-int64_t uptime_ms(void)
+int64_t uptime_ms()
 {
     TimeOut_t now;
 
     vTaskSetTimeOutState(&now); /* the tick count and how often it has wrapped */
-    return (((int64_t)now.xOverflowCount << 32) | (int64_t)now.xTimeOnEntering) * (int64_t)portTICK_PERIOD_MS;
+    return ((int64_t{now.xOverflowCount} << 32) | now.xTimeOnEntering) * portTICK_PERIOD_MS;
 }

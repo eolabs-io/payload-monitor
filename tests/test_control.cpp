@@ -6,9 +6,9 @@ extern "C" {
 #include <stdio.h>
 #include <string.h>
 
-static control_t control;
+static Control control;
 
-extern "C" void setUp(void) { control = control_start(); }
+extern "C" void setUp(void) { control = Control{}; }
 extern "C" void tearDown(void) {}
 
 static void handle(const char *json)
@@ -16,20 +16,20 @@ static void handle(const char *json)
     cJSON *commands = cJSON_Parse(json);
 
     TEST_ASSERT_TRUE(commands != NULL);
-    control_handle(&control, commands);
+    control.handle(commands);
     cJSON_Delete(commands);
 }
 
-static const command_result_t *result(const char *id)
+static const Control::Result *result(const char *id)
 {
-    const command_result_t *found = NULL;
+    const Control::Result *found = NULL;
 
-    for (unsigned i = 0; i < COMMANDS_REMEMBERED; i++)
+    for (unsigned i = 0; i < Control::remembered; i++)
     {
-        if (strcmp(control.results[i].id, id) == 0)
+        if (strcmp(control.result(i).id, id) == 0)
         {
             TEST_ASSERT_TRUE(found == NULL); /* never listed twice */
-            found = &control.results[i];
+            found = &control.result(i);
         }
     }
     return found;
@@ -53,31 +53,34 @@ static void expect_rejected(const char *command)
     TEST_ASSERT_TRUE(result("c1") != NULL);
     TEST_ASSERT_TRUE(result("c1")->rejected);
     TEST_ASSERT_FALSE(result("c1")->reported);
-    TEST_ASSERT_EQUAL_INT32(1, control.sample_interval_s);
-    TEST_ASSERT_EQUAL_INT32(10, control.send_interval_s);
-    TEST_ASSERT_FALSE(control.sample_now);
+    TEST_ASSERT_EQUAL_INT32(1, control.settings.sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(10, control.settings.send_interval_s);
+    TEST_ASSERT_FALSE(control.settings.sample_now);
 }
 
 static void expect_ignored(const char *json)
 {
     setUp();
     handle(json);
-    TEST_ASSERT_EQUAL_INT32(0, control.next_result);
-    TEST_ASSERT_EQUAL_INT32(1, control.sample_interval_s);
+    for (size_t i = 0; i < Control::remembered; i++)
+    {
+        TEST_ASSERT_EQUAL_STRING("", control.result(i).id);
+    }
+    TEST_ASSERT_EQUAL_INT32(1, control.settings.sample_interval_s);
 }
 
 static void test_starts_with_the_default_settings(void)
 {
-    TEST_ASSERT_EQUAL_INT32(1, control.sample_interval_s);
-    TEST_ASSERT_EQUAL_INT32(10, control.send_interval_s);
-    TEST_ASSERT_FALSE(control.sample_now);
+    TEST_ASSERT_EQUAL_INT32(1, control.settings.sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(10, control.settings.send_interval_s);
+    TEST_ASSERT_FALSE(control.settings.sample_now);
 }
 
 static void test_changes_the_intervals(void)
 {
     handle("[{\"id\":\"c1\",\"set_sample_interval_s\":10},{\"id\":\"c2\",\"set_send_interval_s\":60}]");
-    TEST_ASSERT_EQUAL_INT32(10, control.sample_interval_s);
-    TEST_ASSERT_EQUAL_INT32(60, control.send_interval_s);
+    TEST_ASSERT_EQUAL_INT32(10, control.settings.sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(60, control.settings.send_interval_s);
     expect_done("c1");
     expect_done("c2");
 }
@@ -85,22 +88,22 @@ static void test_changes_the_intervals(void)
 static void test_one_command_can_do_several_things(void)
 {
     handle("[{\"id\":\"c1\",\"set_sample_interval_s\":2,\"set_send_interval_s\":3,\"sample_now\":true}]");
-    TEST_ASSERT_EQUAL_INT32(2, control.sample_interval_s);
-    TEST_ASSERT_EQUAL_INT32(3, control.send_interval_s);
-    TEST_ASSERT_TRUE(control.sample_now);
+    TEST_ASSERT_EQUAL_INT32(2, control.settings.sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(3, control.settings.send_interval_s);
+    TEST_ASSERT_TRUE(control.settings.sample_now);
 }
 
 static void test_accepts_the_whole_range(void)
 {
     handle("[{\"id\":\"c1\",\"set_sample_interval_s\":3600,\"set_send_interval_s\":1}]");
-    TEST_ASSERT_EQUAL_INT32(3600, control.sample_interval_s);
-    TEST_ASSERT_EQUAL_INT32(1, control.send_interval_s);
+    TEST_ASSERT_EQUAL_INT32(3600, control.settings.sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(1, control.settings.send_interval_s);
 }
 
 static void test_a_later_command_does_not_cancel_a_waiting_reading(void)
 {
     handle("[{\"id\":\"c1\",\"sample_now\":true},{\"id\":\"c2\",\"set_sample_interval_s\":5}]");
-    TEST_ASSERT_TRUE(control.sample_now);
+    TEST_ASSERT_TRUE(control.settings.sample_now);
 }
 
 static void test_rejects_bad_values(void)
@@ -150,11 +153,11 @@ static void test_accepts_every_kind_of_id(void)
 static void test_a_repeated_command_is_not_carried_out_again(void)
 {
     handle("[{\"id\":\"c1\",\"set_sample_interval_s\":5}]");
-    control_results_delivered(&control);
+    control.results_delivered();
     TEST_ASSERT_TRUE(result("c1")->reported);
-    control.sample_interval_s = 7;
+    control.settings.sample_interval_s = 7;
     handle("[{\"id\":\"c1\",\"set_sample_interval_s\":5}]");
-    TEST_ASSERT_EQUAL_INT32(7, control.sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(7, control.settings.sample_interval_s);
     expect_done("c1"); /* to be reported again */
 }
 
@@ -171,7 +174,7 @@ static void test_remembers_the_most_recent_commands(void)
 {
     char json[60];
 
-    for (unsigned i = 1; i <= COMMANDS_REMEMBERED + 1U; i++)
+    for (unsigned i = 1; i <= Control::remembered + 1U; i++)
     {
         (void)snprintf(json, sizeof json, "[{\"id\":\"c%u\",\"sample_now\":true}]", i);
         handle(json);

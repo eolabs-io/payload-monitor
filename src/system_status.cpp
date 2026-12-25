@@ -1,46 +1,90 @@
 #include "system_status.h"
 
-#include "format.h"
+#include <algorithm>
+#include <functional>
 
-#define PROBLEM_NAME(name, present) name,
-#define PROBLEM_PRESENT(name, present) present,
-
-static const char *const names[SYSTEM_PROBLEM_COUNT] = {SYSTEM_PROBLEMS(PROBLEM_NAME)};
-
-system_status_t system_status(const sample_t *sample, bool logged, network_link_t network)
+namespace
 {
-    return system_status_t{
-        .problems    = {SYSTEM_PROBLEMS(PROBLEM_PRESENT)},
+/* A clock this old may be more than 0.1 s out. */
+constexpr uint32_t clock_old_s = 3600;
+
+/* Something that can be wrong: its name, and when it is. */
+struct Problem
+{
+    const char *name;
+    bool (*present)(const Sample &sample, bool logged);
+};
+
+template <auto Sensor>
+bool missing(const Sample &sample, bool)
+{
+    return !(sample.*Sensor).has_value();
+}
+
+bool not_logged(const Sample &, bool logged)
+{
+    return !logged;
+}
+
+bool clock_wrong(const Sample &sample, bool)
+{
+    return !sample.utc || (sample.utc->age_s > clock_old_s);
+}
+
+constexpr std::array<Problem, SystemStatus::problem_count> all_problems = {{
+    {"TT-101", missing<&Sample::tt101_millicelsius>},
+    {"TT-102", missing<&Sample::tt102_pt103_mt104>},
+    {"PT-103", missing<&Sample::tt102_pt103_mt104>},
+    {"MT-104", missing<&Sample::tt102_pt103_mt104>},
+    {"VT-105", missing<&Sample::vt105_st106>},
+    {"ST-106", missing<&Sample::vt105_st106>},
+    {"XT-107", missing<&Sample::xt107_nanotesla>},
+    {"UR-108", not_logged},
+    {"AT-109", missing<&Sample::at109>},
+    {"ET-110", missing<&Sample::et110_it111_jt112>},
+    {"IT-111", missing<&Sample::et110_it111_jt112>},
+    {"JT-112", missing<&Sample::et110_it111_jt112>},
+    {"clock", clock_wrong},
+}};
+} // namespace
+
+SystemStatus SystemStatus::after(const Sample &sample, bool logged, NetworkLink network)
+{
+    SystemStatus status = {
         .network     = network,
-        .uptime_s    = (uint32_t)(sample->uptime_ms / 1000),
-        .has_clock   = sample->has_utc,
-        .clock_age_s = sample->utc_age_s,
+        .uptime_s    = static_cast<uint32_t>(sample.uptime_ms / 1000),
+        .clock_age_s = sample.utc ? std::optional(sample.utc->age_s) : std::nullopt,
     };
-}
 
-const char *system_state_name(const system_status_t *status)
-{
-    return (system_problems(status, "", "").text[0] == '\0') ? "ok" : "degraded";
-}
-
-problems_text_t system_problems(const system_status_t *status, const char *quote, const char *separator)
-{
-    problems_text_t out = {};
-
-    for (unsigned i = 0; i < SYSTEM_PROBLEM_COUNT; i++)
+    for (size_t i = 0; i < problem_count; i++)
     {
-        if (status->problems[i])
+        status.problems[i] = all_problems[i].present(sample, logged);
+    }
+    return status;
+}
+
+const char *SystemStatus::state() const
+{
+    return std::ranges::any_of(problems, std::identity{}) ? "degraded" : "ok";
+}
+
+SystemStatus::ProblemsText SystemStatus::problem_names(const char *quote, const char *separator) const
+{
+    ProblemsText out;
+
+    for (size_t i = 0; i < problem_count; i++)
+    {
+        if (problems[i])
         {
-            append_text(out.text, sizeof out.text, "%s%s%s%s", (out.text[0] != '\0') ? separator : "", quote,
-                        names[i], quote);
+            out.append("%s%s%s%s", out.empty() ? "" : separator, quote, all_problems[i].name, quote);
         }
     }
     return out;
 }
 
-const char *network_link_name(network_link_t network)
+const char *network_link_name(NetworkLink link)
 {
-    static const char *const links[] = {"none", "wired", "wifi"};
+    constexpr const char *names[] = {"none", "wired", "wifi"};
 
-    return links[network];
+    return names[static_cast<size_t>(link)];
 }

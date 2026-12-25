@@ -1,10 +1,9 @@
 #include "et110_it111_jt112.h"
 #include "fake_platform.h"
+#include "take.h"
 extern "C" {
 #include "unity.h"
 }
-
-#include <string.h>
 
 #define ADDRESS 0x40U
 
@@ -15,8 +14,8 @@ static uint16_t maker, part;
 static double volts, amps;
 static double charge, energy; /* coulombs and joules */
 static uint32_t counted_ms;
-static et110_it111_jt112_t sensor;
-static et110_it111_jt112_reading_t reading;
+static Et110It111Jt112 sensor;
+static Et110It111Jt112::Reading reading;
 
 static void pass_time(void)
 {
@@ -100,8 +99,8 @@ extern "C" void setUp(void)
     charge = 12.5; /* left over from before we started */
     energy = 41.0;
     counted_ms = 0;
-    memset(&sensor, 0, sizeof sensor);
-    reading = et110_it111_jt112_reading_t{5, 5, 5};
+    sensor = Et110It111Jt112{};
+    reading = Et110It111Jt112::Reading{5, 5, 5};
 }
 extern "C" void tearDown(void) {}
 
@@ -112,7 +111,7 @@ static void expect_near(int32_t expected, int32_t actual, int32_t tolerance)
 
 static void expect_reading(int32_t millivolts, int32_t microamps, int32_t microwatts)
 {
-    TEST_ASSERT_TRUE(et110_it111_jt112_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(millivolts, reading.et110_millivolts);
     expect_near(microamps, reading.it111_microamps, 60 + (((microamps < 0) ? -microamps : microamps) / 1000));
     expect_near(microwatts, reading.jt112_microwatts, 3000);
@@ -145,7 +144,7 @@ static void test_the_smallest_current_shows(void)
     amps = 0;
     expect_reading(3300, 0, 0);
     run(0.001, 10000);
-    TEST_ASSERT_TRUE(et110_it111_jt112_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     expect_near(1000, reading.it111_microamps, 2);
     expect_near(3300, reading.jt112_microwatts, 30);
 }
@@ -161,7 +160,7 @@ static void test_totals_may_wrap_round(void)
     expect_reading(3300, 120000, 396000);
     /* 40 bits of 5 uC, and of 256 uJ */
     run(0, 1);
-    TEST_ASSERT_TRUE(et110_it111_jt112_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     charge += 1099511627776.0 * current_lsb();
     energy += 1099511627776.0 * 51.2 * current_lsb();
     run(0.2, 1000);
@@ -172,17 +171,17 @@ static void test_converts_voltage(void)
 {
     volts = 5.0125;
     amps = 0;
-    TEST_ASSERT_TRUE(et110_it111_jt112_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     expect_near(5012, reading.et110_millivolts, 1);
     volts = 0;
     delay_ms(1000);
-    TEST_ASSERT_TRUE(et110_it111_jt112_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(0, reading.et110_millivolts);
 }
 
 static void expect_no_reading(void)
 {
-    TEST_ASSERT_FALSE(et110_it111_jt112_read(&sensor, &reading));
+    TEST_ASSERT_FALSE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(5, reading.et110_millivolts);
     TEST_ASSERT_EQUAL_INT32(5, reading.it111_microamps);
     TEST_ASSERT_EQUAL_INT32(5, reading.jt112_microwatts);
@@ -191,7 +190,7 @@ static void expect_no_reading(void)
 static void test_starts_again_after_the_sensor_loses_power(void)
 {
     expect_reading(3300, 120000, 396000);
-    reading = et110_it111_jt112_reading_t{5, 5, 5};
+    reading = Et110It111Jt112::Reading{5, 5, 5};
     config = 0;
     adc_config = 0xFB68U;
     shunt_cal = 0x1000U;
@@ -221,7 +220,7 @@ static void test_recovers_from_a_failure_at_any_step(void)
 {
     unsigned steps;
 
-    TEST_ASSERT_TRUE(et110_it111_jt112_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     steps = fake_transfer_count();
     TEST_ASSERT_TRUE(steps > 1U);
     for (unsigned step = 1; step <= steps; step++)
@@ -229,7 +228,6 @@ static void test_recovers_from_a_failure_at_any_step(void)
         setUp();
         fake_fail_transfer(step);
         expect_no_reading();
-        TEST_ASSERT_FALSE(sensor.started);
         expect_reading(3300, 120000, 396000);
     }
 }

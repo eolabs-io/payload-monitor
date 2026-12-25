@@ -1,93 +1,82 @@
 #include "ntp.h"
 
-#include <string.h>
+#include "bytes.h"
 
-/* Where things are in a packet. */
-#define MODE_AT     0U
-#define STRATUM_AT  1U
-#define ID_AT       24U /* our transmit time, sent back */
-#define RECEIVED_AT 32U
-#define SENT_AT     40U
-
-#define CLIENT_VERSION_4   0x23U
-#define MODE_MASK          0x07U
-#define MODE_SERVER        0x04U
-#define LEAP_MASK          0xC0U
-#define LEAP_NOT_SYNCED    0xC0U
-#define STRATUM_NOT_SYNCED 16U
-
-#define SECONDS_1900_TO_1970 2208988800LL
-
-static uint64_t get64(const uint8_t *from)
+namespace
 {
-    uint64_t value = 0;
+/* Where things are in a packet. */
+constexpr size_t mode_at     = 0;
+constexpr size_t stratum_at  = 1;
+constexpr size_t id_at       = 24; /* our transmit time, sent back */
+constexpr size_t received_at = 32;
+constexpr size_t sent_at     = 40;
 
-    for (size_t i = 0; i < 8U; i++)
-    {
-        value = (value << 8) | from[i];
-    }
-    return value;
+constexpr uint8_t client_version_4   = 0x23;
+constexpr uint8_t mode_mask          = 0x07;
+constexpr uint8_t mode_server        = 0x04;
+constexpr uint8_t leap_mask          = 0xC0;
+constexpr uint8_t leap_not_synced    = 0xC0;
+constexpr uint8_t stratum_not_synced = 16;
+
+constexpr int64_t seconds_1900_to_1970 = 2208988800;
+
+uint64_t get64(std::span<const uint8_t> packet, size_t at)
+{
+    return big_number(packet.subspan(at, 8));
 }
 
 /* NTP counts seconds since 1900 in 32 bits, which start again in 2036. Times
  * before 1968 cannot be real, so they belong to the second count. */
-static int64_t unix_ms(const uint8_t *from)
+int64_t unix_ms(uint64_t time)
 {
-    const uint64_t time     = get64(from);
-    const uint64_t fraction = time & 0xFFFFFFFFU;
-    int64_t seconds         = (int64_t)(time >> 32);
+    const uint64_t fraction = time & 0xFFFFFFFF;
+    int64_t seconds         = static_cast<int64_t>(time >> 32);
 
-    if (seconds < 0x80000000LL)
+    if (seconds < 0x80000000)
     {
-        seconds += 0x100000000LL;
+        seconds += 0x100000000;
     }
-    return ((seconds - SECONDS_1900_TO_1970) * 1000) + (int64_t)((fraction * 1000U) >> 32);
+    return ((seconds - seconds_1900_to_1970) * 1000) + static_cast<int64_t>((fraction * 1000) >> 32);
 }
 
-static bool is_trusted(const uint8_t *reply, size_t size, uint64_t id)
+bool is_trusted(std::span<const uint8_t> reply, uint64_t id)
 {
-    return (size == NTP_PACKET_SIZE) && ((reply[MODE_AT] & MODE_MASK) == MODE_SERVER) &&
-           ((reply[MODE_AT] & LEAP_MASK) != LEAP_NOT_SYNCED) && (reply[STRATUM_AT] != 0U) &&
-           (reply[STRATUM_AT] < STRATUM_NOT_SYNCED) && (get64(&reply[ID_AT]) == id);
+    return (reply.size() == NtpPacket{}.size()) && ((reply[mode_at] & mode_mask) == mode_server) &&
+           ((reply[mode_at] & leap_mask) != leap_not_synced) && (reply[stratum_at] != 0) &&
+           (reply[stratum_at] < stratum_not_synced) && (get64(reply, id_at) == id);
+}
+} // namespace
+
+NtpPacket ntp_request(uint64_t id)
+{
+    NtpPacket packet = {};
+
+    packet[mode_at] = client_version_4;
+    for (size_t i = 0; i < 8; i++)
+    {
+        packet[sent_at + i] = static_cast<uint8_t>(id >> (56 - (8 * i)));
+    }
+    return packet;
 }
 
-void ntp_request(uint8_t packet[NTP_PACKET_SIZE], uint64_t id)
+std::optional<UtcClock> ntp_read_reply(std::span<const uint8_t> reply, uint64_t id, int64_t sent_ms,
+                                       int64_t received_ms)
 {
-    (void)memset(packet, 0, NTP_PACKET_SIZE);
-    packet[MODE_AT] = CLIENT_VERSION_4;
-    for (size_t i = 0; i < 8U; i++)
+    if (!is_trusted(reply, id))
     {
-        packet[SENT_AT + i] = (uint8_t)(id >> (56U - (8U * i)));
+        return std::nullopt;
     }
-}
-
-bool ntp_sync(utc_clock_t *clock, const uint8_t *reply, size_t size, uint64_t id, int64_t sent_ms,
-              int64_t received_ms)
-{
-    int64_t server_received;
-    int64_t server_sent;
-    int64_t round_trip;
-
-    if (!is_trusted(reply, size, id))
-    {
-        return false;
-    }
-    server_received = unix_ms(&reply[RECEIVED_AT]);
-    server_sent     = unix_ms(&reply[SENT_AT]);
-    round_trip      = (received_ms - sent_ms) - (server_sent - server_received);
+    const int64_t server_received = unix_ms(get64(reply, received_at));
+    const int64_t server_sent     = unix_ms(get64(reply, sent_at));
+    const int64_t round_trip      = (received_ms - sent_ms) - (server_sent - server_received);
 
     /* Rounding to milliseconds can make a very fast round trip look like -1. */
-    if ((server_sent < server_received) || (round_trip < -1) || (round_trip > NTP_MAX_ROUND_TRIP_MS))
+    if ((server_sent < server_received) || (round_trip < -1) || (round_trip > ntp_max_round_trip_ms))
     {
-        return false;
+        return std::nullopt;
     }
-    clock->utc_at_start_ms = ((server_received - sent_ms) + (server_sent - received_ms)) / 2;
-    clock->synced_ms       = received_ms;
-    clock->has_utc         = true;
-    return true;
-}
-
-int64_t utc_from_uptime(const utc_clock_t *clock, int64_t uptime_ms)
-{
-    return clock->utc_at_start_ms + uptime_ms;
+    return UtcClock{
+        .utc_at_start_ms = ((server_received - sent_ms) + (server_sent - received_ms)) / 2,
+        .synced_ms       = received_ms,
+    };
 }

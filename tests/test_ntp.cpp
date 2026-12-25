@@ -11,8 +11,8 @@ extern "C" {
 #define NTP_SECONDS 4007059200U
 #define UNIX_MS     1798070400000LL
 
-static uint8_t reply[NTP_PACKET_SIZE];
-static utc_clock_t clock;
+static NtpPacket reply;
+static std::optional<UtcClock> board_clock;
 
 static void put32(size_t at, uint32_t value)
 {
@@ -33,8 +33,8 @@ static void server_times(uint32_t seconds1, uint32_t fraction1, uint32_t seconds
 
 extern "C" void setUp(void)
 {
-    memset(reply, 0, sizeof reply);
-    memset(&clock, 0, sizeof clock);
+    reply = {};
+    board_clock.reset();
     reply[0] = 0x24; /* no leap warning, version 4, from a server */
     reply[1] = 2;    /* two steps from a reference clock */
     put32(24, 0x01234567U);
@@ -45,37 +45,37 @@ extern "C" void tearDown(void) {}
 
 static bool sync_between(int64_t sent_ms, int64_t received_ms)
 {
-    return ntp_sync(&clock, reply, sizeof reply, ID, sent_ms, received_ms);
+    const auto latest = ntp_read_reply(reply, ID, sent_ms, received_ms);
+
+    board_clock = latest ? latest : board_clock;
+    return latest.has_value();
 }
 
 static void expect_refused(void)
 {
     TEST_ASSERT_FALSE(sync_between(5000, 5040));
-    TEST_ASSERT_FALSE(clock.has_utc);
+    TEST_ASSERT_FALSE(board_clock.has_value());
 }
 
 static void expect_utc(int64_t expected, int64_t uptime_ms)
 {
-    TEST_ASSERT_TRUE(expected == utc_from_uptime(&clock, uptime_ms));
+    TEST_ASSERT_TRUE(expected == board_clock->utc(uptime_ms));
 }
 
 static void test_request_is_a_client_packet_carrying_the_id(void)
 {
-    uint8_t packet[NTP_PACKET_SIZE];
-    uint8_t expected[NTP_PACKET_SIZE] = {0x23};
+    NtpPacket expected = {0x23};
     const uint8_t id[] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF};
 
     memcpy(&expected[40], id, sizeof id);
-    memset(packet, 0xFF, sizeof packet);
-    ntp_request(packet, ID);
-    TEST_ASSERT_EQUAL_HEX8_ARRAY(expected, packet, sizeof packet);
+    TEST_ASSERT_TRUE(expected == ntp_request(ID));
 }
 
 static void test_server_time_is_matched_to_the_middle_of_the_round_trip(void)
 {
     TEST_ASSERT_TRUE(sync_between(5000, 5040));
-    TEST_ASSERT_TRUE(clock.has_utc);
-    TEST_ASSERT_TRUE(clock.synced_ms == 5040);
+    TEST_ASSERT_TRUE(board_clock.has_value());
+    TEST_ASSERT_TRUE(board_clock->synced_ms == 5040);
     expect_utc(UNIX_MS, 5020);
     expect_utc(UNIX_MS + 1000, 6020);
 }
@@ -121,9 +121,9 @@ static void test_ntp_seconds_starting_again_in_2036(void)
 static void test_the_slowest_accepted_round_trip(void)
 {
     TEST_ASSERT_TRUE(sync_between(5000, 5100));
-    clock.has_utc = false;
+    board_clock.reset();
     TEST_ASSERT_FALSE(sync_between(5000, 5101));
-    TEST_ASSERT_FALSE(clock.has_utc);
+    TEST_ASSERT_FALSE(board_clock.has_value());
 }
 
 static void test_impossible_timing_is_refused(void)
@@ -145,8 +145,8 @@ static void test_rounding_may_make_a_fast_round_trip_look_1_ms_short(void)
 
 static void test_wrong_sizes_are_refused(void)
 {
-    TEST_ASSERT_FALSE(ntp_sync(&clock, reply, NTP_PACKET_SIZE - 1U, ID, 0, 0));
-    TEST_ASSERT_FALSE(ntp_sync(&clock, reply, 0, ID, 0, 0));
+    TEST_ASSERT_FALSE(ntp_read_reply(std::span(reply).first(47), ID, 0, 0).has_value());
+    TEST_ASSERT_FALSE(ntp_read_reply({}, ID, 0, 0).has_value());
 }
 
 static void test_a_reply_to_something_else_is_refused(void)
@@ -192,8 +192,8 @@ static void test_a_refused_reply_keeps_the_last_good_time(void)
     TEST_ASSERT_TRUE(sync_between(5000, 5040));
     reply[1] = 0;
     TEST_ASSERT_FALSE(sync_between(9000, 9040));
-    TEST_ASSERT_TRUE(clock.has_utc);
-    TEST_ASSERT_TRUE(clock.synced_ms == 5040);
+    TEST_ASSERT_TRUE(board_clock.has_value());
+    TEST_ASSERT_TRUE(board_clock->synced_ms == 5040);
     expect_utc(UNIX_MS, 5020);
 }
 

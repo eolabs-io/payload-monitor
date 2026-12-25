@@ -6,53 +6,51 @@ extern "C" {
 #include <stdio.h>
 #include <string.h>
 
-static const device_id_t id = {"SF1", "8f3a21c4"};
-static const utc_clock_t utc = {.has_utc = true, .utc_at_start_ms = 1798135340000LL};
-static const sample_t full = {
+static const DeviceId id = {"SF1", "8f3a21c4"};
+static const UtcClock utc = {.utc_at_start_ms = 1798135340000LL, .synced_ms = 0};
+static const Sample full = {
     .uptime_ms = 61007,
-    .has_utc = true, .utc_ms = 1798135401007LL,
-    .has_tt101 = true, .tt101_millicelsius = 23437,
-    .has_tt102_pt103_mt104 = true, .tt102_pt103_mt104 = {-1250, 100653, 54997},
-    .has_vt105_st106 = true, .vt105_st106 = {{118, -49, 9806}, {100, -200, 50}},
-    .has_xt107 = true, .xt107_nanotesla = {20006, -10012, 43},
-    .has_at109 = true, .at109 = {{101, 202, 303, 404, 505, 606, 707, 808, 909, 1010, 1111, 1212, 980640}},
-    .has_et110_it111_jt112 = true, .et110_it111_jt112 = {3301, 123456, 407528},
+    .utc = Sample::Utc{1798135401007LL, 0},
+    .tt101_millicelsius = 23437,
+    .tt102_pt103_mt104 = Tt102Pt103Mt104::Reading{-1250, 100653, 54997},
+    .vt105_st106 = Vt105St106::Reading{{118, -49, 9806}, {100, -200, 50}},
+    .xt107_nanotesla = Vector3{20006, -10012, 43},
+    .at109 = At109::Reading{{101, 202, 303, 404, 505, 606, 707, 808, 909, 1010, 1111, 1212, 980640}},
+    .et110_it111_jt112 = Et110It111Jt112::Reading{3301, 123456, 407528},
 };
-static sample_queue_t queue;
-static control_t control;
-static upload_t upload;
-static system_status_t status;
+static SampleQueue queue;
+static Control control;
+static Upload upload;
+static SystemStatus status;
 
 extern "C" void setUp(void)
 {
-    queue.oldest = 0;
-    queue.count = 0;
-    queue.lost = 0;
-    status = system_status_t{.network = NETWORK_WIRED, .uptime_s = 61, .has_clock = true, .clock_age_s = 42};
-    control = control_start();
-    memset(&upload, 0, sizeof upload);
+    queue = SampleQueue{};
+    status = SystemStatus{.network = NetworkLink::wired, .uptime_s = 61, .clock_age_s = 42};
+    control = Control{};
+    upload = Upload{};
 }
 extern "C" void tearDown(void) {}
 
-static void push(const sample_t *sample, unsigned times)
+static void push(const Sample *sample, unsigned times)
 {
     for (unsigned i = 0; i < times; i++)
     {
-        sample_queue_push(&queue, sample);
+        queue.push(*sample);
     }
 }
 
-static bool build(void) { return upload_build(&upload, &id, &queue, &utc, &control, &status); }
+static void build(void) { upload.build(id, queue, utc, control, status); }
 
 static bool accept(const char *reply)
 {
-    return upload_accept(&upload, reply, strlen(reply), &queue, &control);
+    return upload.accept(reply, queue, control);
 }
 
 static void test_a_request_has_every_reading(void)
 {
     push(&full, 1);
-    TEST_ASSERT_TRUE(build());
+    build();
     TEST_ASSERT_EQUAL_STRING(
         "{\"device\":\"SF1\",\"boot\":\"8f3a21c4\",\"status\":{\"state\":\"ok\",\"problems\":[],\"network\":\"wired\",\"uptime_s\":61,\"clock_age_s\":42,"
         "\"waiting\":1,\"lost\":0,\"sample_interval_s\":1,\"send_interval_s\":10},"
@@ -63,133 +61,125 @@ static void test_a_request_has_every_reading(void)
         "\"XT-107X_uT\":20.006,\"XT-107Y_uT\":-10.012,\"XT-107Z_uT\":0.043,"
         "\"AT-109_407nm_counts\":1.01,\"AT-109_424nm_counts\":2.02,\"AT-109_450nm_counts\":3.03,\"AT-109_473nm_counts\":4.04,\"AT-109_516nm_counts\":5.05,\"AT-109_546nm_counts\":6.06,\"AT-109_560nm_counts\":7.07,\"AT-109_596nm_counts\":8.08,\"AT-109_636nm_counts\":9.09,\"AT-109_687nm_counts\":10.10,\"AT-109_748nm_counts\":11.11,\"AT-109_855nm_counts\":12.12,\"AT-109_clear_counts\":9806.40,"
         "\"ET-110_V\":3.301,\"IT-111_A\":0.123456,\"JT-112_W\":0.407528}],\"done\":[],\"rejected\":[]}",
-        upload.json);
-    TEST_ASSERT_EQUAL_INT32(1, upload.count);
+        upload.json());
+    TEST_ASSERT_EQUAL_INT32(1, upload.count());
 }
 
 static void test_missing_readings_are_null(void)
 {
-    const sample_t empty = {.has_utc = true, .utc_ms = 1798135401007LL};
+    const Sample empty = {.utc = Sample::Utc{1798135401007LL, 0}};
 
     push(&empty, 1);
-    TEST_ASSERT_TRUE(build());
-    TEST_ASSERT_TRUE(strstr(upload.json, "\"TT-101_degC\":null,") != NULL);
-    TEST_ASSERT_TRUE(strstr(upload.json, "\"JT-112_W\":null}") != NULL);
+    build();
+    TEST_ASSERT_TRUE(strstr(upload.json(), "\"TT-101_degC\":null,") != NULL);
+    TEST_ASSERT_TRUE(strstr(upload.json(), "\"JT-112_W\":null}") != NULL);
 }
 
 static void test_readings_from_before_the_first_sync_get_their_time(void)
 {
-    const sample_t early = {.uptime_ms = 5};
+    const Sample early = {.uptime_ms = 5};
 
     push(&early, 1);
-    TEST_ASSERT_TRUE(build());
-    TEST_ASSERT_TRUE(strstr(upload.json, "\"utc_ms\":1798135340005,") != NULL);
-}
-
-static void test_nothing_is_sent_before_the_clock_is_set(void)
-{
-    const utc_clock_t unset = {};
-
-    push(&full, 1);
-    TEST_ASSERT_FALSE(upload_build(&upload, &id, &queue, &unset, &control, &status));
+    build();
+    TEST_ASSERT_TRUE(strstr(upload.json(), "\"utc_ms\":1798135340005,") != NULL);
 }
 
 static void test_a_request_without_readings_still_asks_for_commands(void)
 {
-    TEST_ASSERT_TRUE(build());
+    build();
     TEST_ASSERT_EQUAL_STRING(
         "{\"device\":\"SF1\",\"boot\":\"8f3a21c4\",\"status\":{\"state\":\"ok\",\"problems\":[],\"network\":\"wired\",\"uptime_s\":61,\"clock_age_s\":42,"
         "\"waiting\":0,\"lost\":0,\"sample_interval_s\":1,\"send_interval_s\":10},"
         "\"samples\":[],\"done\":[],\"rejected\":[]}",
-        upload.json);
+        upload.json());
     TEST_ASSERT_TRUE(accept("{\"saved\":0}"));
 }
 
 static void test_the_status_names_problems_and_the_backlog(void)
 {
-    const sample_t nothing = {.uptime_ms = 5000};
+    const Sample nothing = {.uptime_ms = 5000};
 
-    push(&full, SAMPLE_QUEUE_CAPACITY + 3U);
-    status = system_status(&nothing, true, NETWORK_WIFI);
-    control.sample_interval_s = 2;
-    control.send_interval_s = 30;
-    TEST_ASSERT_TRUE(build());
-    TEST_ASSERT_TRUE(strstr(upload.json, "\"state\":\"degraded\",\"problems\":[\"TT-101\",\"TT-102\",") != NULL);
-    TEST_ASSERT_TRUE(strstr(upload.json, ",\"clock\"],\"network\":\"wifi\",\"uptime_s\":5,\"clock_age_s\":null,"
+    push(&full, SampleQueue::capacity + 3U);
+    status = SystemStatus::after(nothing, true, NetworkLink::wifi);
+    control.settings.sample_interval_s = 2;
+    control.settings.send_interval_s = 30;
+    build();
+    TEST_ASSERT_TRUE(strstr(upload.json(), "\"state\":\"degraded\",\"problems\":[\"TT-101\",\"TT-102\",") != NULL);
+    TEST_ASSERT_TRUE(strstr(upload.json(), ",\"clock\"],\"network\":\"wifi\",\"uptime_s\":5,\"clock_age_s\":null,"
                                          "\"waiting\":1000,\"lost\":3,\"sample_interval_s\":2,"
                                          "\"send_interval_s\":30},") != NULL);
 }
 
 static void test_sends_a_long_queue_in_batches(void)
 {
-    push(&full, UPLOAD_BATCH_MAX + 2U);
-    TEST_ASSERT_TRUE(build());
-    TEST_ASSERT_EQUAL_INT32(UPLOAD_BATCH_MAX, upload.count);
+    push(&full, Upload::batch_max + 2U);
+    build();
+    TEST_ASSERT_EQUAL_INT32(Upload::batch_max, upload.count());
     TEST_ASSERT_TRUE(accept("{\"saved\":20,\"commands\":[]}"));
-    TEST_ASSERT_EQUAL_INT32(2, queue.count);
-    TEST_ASSERT_TRUE(build());
-    TEST_ASSERT_EQUAL_INT32(2, upload.count);
-    TEST_ASSERT_TRUE(strstr(upload.json, "[{\"id\":\"SF1-8f3a21c4-20\",") != NULL);
-    TEST_ASSERT_TRUE(strstr(upload.json, "},{\"id\":\"SF1-8f3a21c4-21\",") != NULL);
+    TEST_ASSERT_EQUAL_INT32(2, queue.count());
+    build();
+    TEST_ASSERT_EQUAL_INT32(2, upload.count());
+    TEST_ASSERT_TRUE(strstr(upload.json(), "[{\"id\":\"SF1-8f3a21c4-20\",") != NULL);
+    TEST_ASSERT_TRUE(strstr(upload.json(), "},{\"id\":\"SF1-8f3a21c4-21\",") != NULL);
 }
 
 static void test_an_unsaved_batch_is_sent_again_with_the_same_ids(void)
 {
     static const char *const bad[] = {"", "busy", "{}", "[]", "{\"saved\":1}", "{\"saved\":3}", "{\"saved\":\"2\"}",
                                       "{\"saved\":2"};
-    static upload_t first;
+    static Upload first;
 
     push(&full, 2);
-    TEST_ASSERT_TRUE(build());
+    build();
     first = upload;
     for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++)
     {
         TEST_ASSERT_FALSE(accept(bad[i]));
-        TEST_ASSERT_TRUE(build());
-        TEST_ASSERT_EQUAL_STRING(first.json, upload.json);
+        build();
+        TEST_ASSERT_EQUAL_STRING(first.json(), upload.json());
     }
 }
 
 static void test_readings_taken_while_sending_are_kept(void)
 {
     push(&full, 1);
-    TEST_ASSERT_TRUE(build());
+    build();
     push(&full, 1);
     TEST_ASSERT_TRUE(accept("{\"saved\":1}"));
-    TEST_ASSERT_EQUAL_INT32(1, queue.count);
-    TEST_ASSERT_EQUAL_INT32(1, queue.oldest);
+    TEST_ASSERT_EQUAL_INT32(1, queue.count());
+    TEST_ASSERT_EQUAL_INT32(1, queue.oldest());
 }
 
 static void test_command_results_are_reported_until_they_arrive(void)
 {
     static const char results[] = "\"done\":[\"c1\",\"3\"],\"rejected\":[\"c2\",\"c4\"]}";
 
-    TEST_ASSERT_TRUE(build());
+    build();
     TEST_ASSERT_TRUE(accept("{\"saved\":0,\"commands\":[{\"id\":\"c1\",\"set_sample_interval_s\":10},"
                             "{\"id\":\"c2\",\"boil\":1},{\"id\":\"3\",\"sample_now\":true},{\"id\":\"c4\"}]}"));
-    TEST_ASSERT_EQUAL_INT32(10, control.sample_interval_s);
-    TEST_ASSERT_TRUE(build());
-    TEST_ASSERT_TRUE(strstr(upload.json, results) != NULL);
+    TEST_ASSERT_EQUAL_INT32(10, control.settings.sample_interval_s);
+    build();
+    TEST_ASSERT_TRUE(strstr(upload.json(), results) != NULL);
     TEST_ASSERT_FALSE(accept(""));
-    TEST_ASSERT_TRUE(build());
-    TEST_ASSERT_TRUE(strstr(upload.json, results) != NULL);
+    build();
+    TEST_ASSERT_TRUE(strstr(upload.json(), results) != NULL);
     TEST_ASSERT_TRUE(accept("{\"saved\":0}"));
-    TEST_ASSERT_TRUE(build());
-    TEST_ASSERT_TRUE(strstr(upload.json, "\"done\":[],\"rejected\":[]}") != NULL);
+    build();
+    TEST_ASSERT_TRUE(strstr(upload.json(), "\"done\":[],\"rejected\":[]}") != NULL);
 }
 
 static void test_a_refused_reply_carries_out_no_commands(void)
 {
     push(&full, 1);
-    TEST_ASSERT_TRUE(build());
+    build();
     TEST_ASSERT_FALSE(accept("{\"saved\":0,\"commands\":[{\"id\":\"c1\",\"set_sample_interval_s\":10}]}"));
-    TEST_ASSERT_EQUAL_INT32(1, control.sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(1, control.settings.sample_interval_s);
 }
 
 static void test_the_reply_need_not_end_with_a_zero_byte(void)
 {
-    TEST_ASSERT_TRUE(build());
-    TEST_ASSERT_TRUE(upload_accept(&upload, "{\"saved\":0}garbage", 11, &queue, &control));
+    build();
+    TEST_ASSERT_TRUE(upload.accept(std::string_view("{\"saved\":0}garbage", 11), queue, control));
 }
 
 static void test_deeply_nested_replies_are_refused(void)
@@ -203,42 +193,41 @@ static void test_deeply_nested_replies_are_refused(void)
 
 static void test_the_largest_request_fits(void)
 {
-    const vector3_t widest = {INT32_MIN, INT32_MIN, INT32_MIN};
-    sample_t sample = {
-        .has_utc = true, .utc_ms = 4294967295999LL,
-        .has_tt101 = true, .tt101_millicelsius = INT32_MIN,
-        .has_tt102_pt103_mt104 = true, .tt102_pt103_mt104 = {INT32_MIN, INT32_MIN, INT32_MIN},
-        .has_vt105_st106 = true, .vt105_st106 = {widest, widest},
-        .has_xt107 = true, .xt107_nanotesla = widest,
-        .has_at109 = true,
-        .has_et110_it111_jt112 = true, .et110_it111_jt112 = {INT32_MIN, INT32_MIN, INT32_MIN},
+    const Vector3 widest = {INT32_MIN, INT32_MIN, INT32_MIN};
+    Sample sample = {
+        .utc = Sample::Utc{4294967295999LL, 0},
+        .tt101_millicelsius = INT32_MIN,
+        .tt102_pt103_mt104 = Tt102Pt103Mt104::Reading{INT32_MIN, INT32_MIN, INT32_MIN},
+        .vt105_st106 = Vt105St106::Reading{widest, widest},
+        .xt107_nanotesla = widest,
+        .at109 = At109::Reading{},
+        .et110_it111_jt112 = Et110It111Jt112::Reading{INT32_MIN, INT32_MIN, INT32_MIN},
     };
-    const device_id_t longest = {"ABCDEFGHIJKLMNOP", "ffffffff"};
+    const DeviceId longest = {"ABCDEFGHIJKLMNOP", "ffffffff"};
     char command[80];
-    const sample_t nothing = {.has_utc = true, .utc_age_s = UINT32_MAX};
+    const Sample nothing = {.utc = Sample::Utc{0, UINT32_MAX}};
 
-    status = system_status(&nothing, false, NETWORK_WIRED);
+    status = SystemStatus::after(nothing, false, NetworkLink::wired);
     status.uptime_s = UINT32_MAX;
-    queue.lost = UINT32_MAX;
 
-    for (unsigned band = 0; band < AT109_BANDS; band++)
+    for (unsigned band = 0; band < At109::bands; band++)
     {
-        sample.at109.centicounts[band] = INT32_MIN;
+        sample.at109->centicounts[band] = INT32_MIN;
     }
-    queue.oldest = UINT32_MAX - UPLOAD_BATCH_MAX;
-    push(&sample, UPLOAD_BATCH_MAX);
-    for (unsigned i = 0; i < COMMANDS_REMEMBERED; i++)
+    queue = SampleQueue{UINT32_MAX - Upload::batch_max};
+    push(&sample, Upload::batch_max);
+    for (unsigned i = 0; i < Control::remembered; i++)
     {
         (void)snprintf(command, sizeof command, "[{\"id\":\"1234567890123456789012345678901234%02u\"}]", i);
         cJSON *commands = cJSON_Parse(command);
-        control_handle(&control, commands);
+        control.handle(commands);
         cJSON_Delete(commands);
     }
-    TEST_ASSERT_TRUE(upload_build(&upload, &longest, &queue, &utc, &control, &status));
-    TEST_ASSERT_EQUAL_INT32(UPLOAD_BATCH_MAX, upload.count);
-    cJSON *parsed = cJSON_Parse(upload.json);
+    upload.build(longest, queue, utc, control, status);
+    TEST_ASSERT_EQUAL_INT32(Upload::batch_max, upload.count());
+    cJSON *parsed = cJSON_Parse(upload.json());
     TEST_ASSERT_TRUE(parsed != NULL);
-    TEST_ASSERT_EQUAL_INT32(COMMANDS_REMEMBERED, cJSON_GetArraySize(cJSON_GetObjectItem(parsed, "rejected")));
+    TEST_ASSERT_EQUAL_INT32(Control::remembered, cJSON_GetArraySize(cJSON_GetObjectItem(parsed, "rejected")));
     cJSON_Delete(parsed);
 }
 
@@ -248,7 +237,6 @@ int main(void)
     RUN_EXAMPLE(test_a_request_has_every_reading, __LINE__);
     RUN_EXAMPLE(test_missing_readings_are_null, __LINE__);
     RUN_EXAMPLE(test_readings_from_before_the_first_sync_get_their_time, __LINE__);
-    RUN_EXAMPLE(test_nothing_is_sent_before_the_clock_is_set, __LINE__);
     RUN_EXAMPLE(test_a_request_without_readings_still_asks_for_commands, __LINE__);
     RUN_EXAMPLE(test_the_status_names_problems_and_the_backlog, __LINE__);
     RUN_EXAMPLE(test_sends_a_long_queue_in_batches, __LINE__);

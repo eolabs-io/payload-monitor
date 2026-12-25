@@ -1,57 +1,63 @@
 #include "ur108.h"
 
+#include <string_view>
+
 #include "platform.h"
 
-#include <string.h>
+namespace
+{
+constexpr uint8_t address = 0x2A;
 
-#define ADDRESS       0x2AU
-#define REG_STATUS    0x01U
-#define REG_OPEN_FILE 0x0BU
-#define REG_WRITE     0x0CU
-#define REG_SYNC      0x11U
+namespace reg
+{
+constexpr uint8_t status    = 0x01;
+constexpr uint8_t open_file = 0x0B;
+constexpr uint8_t write     = 0x0C;
+constexpr uint8_t sync      = 0x11;
+} // namespace reg
 
-#define STATUS_CARD_READY 0x01U
-#define STATUS_FILE_OPEN  0x08U
+constexpr uint8_t status_card_ready = 0x01;
+constexpr uint8_t status_file_open  = 0x08;
+constexpr std::string_view file_name = "STARFALL.CSV";
 
-static const char file_name[] = "STARFALL.CSV";
+bool write(uint8_t reg, std::string_view text)
+{
+    return i2c_write(address, reg, reinterpret_cast<const uint8_t *>(text.data()), text.size());
+}
 
-static bool status_has(uint8_t wanted)
+bool status_has(uint8_t wanted)
 {
     uint8_t status;
 
     /* OpenLog prepares its answer once the request has ended, so ask, then read. */
-    return i2c_write(ADDRESS, REG_STATUS, NULL, 0U) && i2c_receive(ADDRESS, &status, 1U) &&
-           ((status & wanted) == wanted);
+    return write(reg::status, "") && i2c_receive(address, &status, 1U) && ((status & wanted) == wanted);
 }
 
-static bool write_text(const char *text)
+bool write_text(std::string_view text)
 {
-    size_t left = strlen(text);
-
-    while (left > 0U)
+    while (!text.empty())
     {
-        const size_t size = (left < I2C_WRITE_MAX) ? left : I2C_WRITE_MAX;
+        const std::string_view part = text.substr(0, i2c_write_max);
 
-        if (!i2c_write(ADDRESS, REG_WRITE, (const uint8_t *)text, size))
+        if (!write(reg::write, part))
         {
             return false;
         }
-        text += size;
-        left -= size;
+        text.remove_prefix(part.size());
     }
     return true;
 }
 
-static bool start(const char *header)
+bool start(const char *header)
 {
-    return status_has(STATUS_CARD_READY) &&
-           i2c_write(ADDRESS, REG_OPEN_FILE, (const uint8_t *)file_name, sizeof file_name - 1U) &&
-           status_has(STATUS_FILE_OPEN) && write_text(header);
+    return status_has(status_card_ready) && write(reg::open_file, file_name) && status_has(status_file_open) &&
+           write_text(header);
 }
+} // namespace
 
-bool ur108_append(ur108_t *log, const char *header, const char *line)
+bool Ur108::append(const char *header, const char *line)
 {
     /* Sync every line so that losing power costs at most one. */
-    log->started = (log->started || start(header)) && write_text(line) && i2c_write(ADDRESS, REG_SYNC, NULL, 0U);
-    return log->started;
+    started_ = (started_ || start(header)) && write_text(line) && write(reg::sync, "");
+    return started_;
 }

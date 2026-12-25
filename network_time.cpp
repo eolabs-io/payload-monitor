@@ -12,28 +12,26 @@
 #include "time_sync.h"
 #include "wifi_settings.h"
 
-#define REPLY_TIMEOUT_MS 2000
+static constexpr int reply_timeout_s = 2;
 /* The clock may drift by about 1 ms a minute, so sync well within the hour. */
-#define SYNC_INTERVAL_MS 600000U
-#define RETRY_INTERVAL_MS 30000U
+static constexpr uint32_t sync_interval_ms = 600000;
+static constexpr uint32_t retry_interval_ms = 30000;
 /* How long the wired port gets at power-up before Wi-Fi is tried. */
-#define WIRED_START_MS 10000U
-#define POLL_MS        500U
+static constexpr uint32_t wired_start_ms = 10000;
+static constexpr uint32_t poll_ms = 500;
 
-static utc_clock_t shared_clock;
+static std::optional<UtcClock> shared_clock;
 static const char *volatile status = "starting";
 
-utc_clock_t network_time_clock(void)
+std::optional<UtcClock> network_time_clock()
 {
-    utc_clock_t copy;
-
     taskENTER_CRITICAL();
-    copy = shared_clock;
+    const auto copy = shared_clock;
     taskEXIT_CRITICAL();
     return copy;
 }
 
-const char *network_time_status(void)
+const char *network_time_status()
 {
     return status;
 }
@@ -41,20 +39,21 @@ const char *network_time_status(void)
 /* Send one request on a connected socket and set the clock from the reply. */
 static bool ask(int server)
 {
-    const uint64_t id = ((uint64_t)LWIP_RAND() << 32) | LWIP_RAND();
-    utc_clock_t clock = network_time_clock();
-    uint8_t packet[NTP_PACKET_SIZE];
-    int64_t sent_ms;
-    int size;
+    const uint64_t id    = (uint64_t{LWIP_RAND()} << 32) | LWIP_RAND();
+    NtpPacket packet     = ntp_request(id);
+    const int64_t sent_ms = uptime_ms();
 
-    ntp_request(packet, id);
-    sent_ms = uptime_ms();
-    if (send(server, packet, sizeof packet, 0) != (int)sizeof packet)
+    if (send(server, packet.data(), packet.size(), 0) != static_cast<int>(packet.size()))
     {
         return false;
     }
-    size = recv(server, packet, sizeof packet, 0);
-    if ((size < 0) || !ntp_sync(&clock, packet, (size_t)size, id, sent_ms, uptime_ms()))
+    const int size = recv(server, packet.data(), packet.size(), 0);
+    if (size < 0)
+    {
+        return false;
+    }
+    const auto clock = ntp_read_reply(std::span(packet).first(size), id, sent_ms, uptime_ms());
+    if (!clock)
     {
         return false;
     }
@@ -64,11 +63,11 @@ static bool ask(int server)
     return true;
 }
 
-bool network_ask_time(void)
+bool network_ask_time()
 {
-    const struct addrinfo wanted = {.ai_family = AF_INET, .ai_socktype = SOCK_DGRAM};
-    const struct timeval timeout = {.tv_sec = REPLY_TIMEOUT_MS / 1000};
-    struct addrinfo *found       = NULL;
+    const addrinfo wanted = {.ai_family = AF_INET, .ai_socktype = SOCK_DGRAM};
+    const timeval timeout = {.tv_sec = reply_timeout_s};
+    addrinfo *found       = nullptr;
     bool synced                  = false;
     int server;
 
@@ -88,11 +87,11 @@ bool network_ask_time(void)
     return synced;
 }
 
-static void wait_for_wired(void)
+static void wait_for_wired()
 {
-    for (uint32_t waited = 0; (waited < WIRED_START_MS) && !network_wired_ready(); waited += POLL_MS)
+    for (uint32_t waited = 0; (waited < wired_start_ms) && !network_wired_ready(); waited += poll_ms)
     {
-        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+        vTaskDelay(pdMS_TO_TICKS(poll_ms));
     }
 }
 
@@ -103,30 +102,29 @@ static void wait_for_next(uint32_t interval_ms, bool wired_was_ready)
 
     do
     {
-        vTaskDelay(pdMS_TO_TICKS(RETRY_INTERVAL_MS));
-        waited += RETRY_INTERVAL_MS;
+        vTaskDelay(pdMS_TO_TICKS(retry_interval_ms));
+        waited += retry_interval_ms;
     } while ((waited < interval_ms) && (network_wired_ready() == wired_was_ready));
 }
 
-void network_time_task(void *unused)
+void network_time_task(void *)
 {
-    (void)unused;
     network_start();
     wait_for_wired();
     for (;;)
     {
         const bool wired_ready   = network_wired_ready();
-        const time_sync_t result = time_sync();
+        const NetworkLink result = time_sync();
 
-        if (result == TIME_NOT_SYNCED)
+        if (result == NetworkLink::none)
         {
             status = "no good answer from the time server, retrying";
-            wait_for_next(RETRY_INTERVAL_MS, wired_ready);
+            wait_for_next(retry_interval_ms, wired_ready);
         }
         else
         {
-            status = (result == TIME_SYNCED_WIRED) ? "time synced over the wired port" : "time synced over Wi-Fi";
-            wait_for_next(SYNC_INTERVAL_MS, wired_ready);
+            status = (result == NetworkLink::wired) ? "time synced over the wired port" : "time synced over Wi-Fi";
+            wait_for_next(sync_interval_ms, wired_ready);
         }
     }
 }

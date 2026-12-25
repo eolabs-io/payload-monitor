@@ -1,10 +1,13 @@
 #include "fake_platform.h"
 #include "tt101.h"
+#include "take.h"
 extern "C" {
 #include "unity.h"
 }
 
 #define ADDRESS 0x48U
+
+static Tt101 sensor;
 
 extern "C" void setUp(void)
 {
@@ -18,7 +21,7 @@ static void assert_reading(int32_t expected, uint8_t high, uint8_t low)
     int32_t millicelsius = 99999;
     fake_device(ADDRESS)->regs[0] = high;
     fake_device(ADDRESS)->regs[1] = low;
-    TEST_ASSERT_TRUE(tt101_read(&millicelsius));
+    TEST_ASSERT_TRUE(take(sensor, millicelsius));
     TEST_ASSERT_EQUAL_INT32(expected, millicelsius);
 }
 
@@ -54,7 +57,7 @@ static void test_reports_a_missing_sensor(void)
 {
     int32_t millicelsius = 123;
     fake_device(ADDRESS)->connected = false;
-    TEST_ASSERT_FALSE(tt101_read(&millicelsius));
+    TEST_ASSERT_FALSE(take(sensor, millicelsius));
     TEST_ASSERT_EQUAL_INT32(123, millicelsius);
 }
 

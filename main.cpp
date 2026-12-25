@@ -2,100 +2,109 @@
 extern "C" {
 #include "app.h"
 }
-#include "at109.h"
 #include "board_network.h"
 #include "board_platform.h"
 #include "control.h"
-#include "et110_it111_jt112.h"
 #include "fault.h"
-#include "fsl_common.h"
 #include "fsl_debug_console.h"
-#include "xt107.h"
 #include "network_time.h"
 #include "platform.h"
-#include "ur108.h"
-#include "tt101.h"
-#include "sample.h"
 #include "system_status.h"
 #include "task.h"
+#include "tt101.h"
+#include "ur108.h"
+#include "xt107.h"
 
-/* Sizes are in 4-byte words. Building a report takes about 2.3 KB. */
-#define TASK_STACK 1024U
-/* Time comes first, so that replies are timed as soon as they arrive. */
-#define SENSOR_PRIORITY (tskIDLE_PRIORITY + 1U)
-#define TIME_PRIORITY   (tskIDLE_PRIORITY + 2U)
-
-static sample_t take_sample(void)
+namespace
 {
-    static tt102_pt103_mt104_t tt102_pt103_mt104;
-    static vt105_st106_t vt105_st106;
-    static at109_t at109;
-    static et110_it111_jt112_t et110_it111_jt112;
-    const utc_clock_t clock = network_time_clock();
-    const int64_t now_ms    = uptime_ms();
-    sample_t sample         = {
-        .uptime_ms = now_ms,
-        .has_utc   = clock.has_utc,
-        .utc_ms    = utc_from_uptime(&clock, now_ms),
-        .utc_age_s = (uint32_t)((now_ms - clock.synced_ms) / 1000),
-    };
+/* Sizes are in 4-byte words. Publishing a sample takes about 1.7 KB. */
+constexpr configSTACK_DEPTH_TYPE task_stack = 1024;
+/* Time comes first, so that replies are timed as soon as they arrive. */
+constexpr UBaseType_t sensor_priority = tskIDLE_PRIORITY + 1;
+constexpr UBaseType_t time_priority   = tskIDLE_PRIORITY + 2;
 
-    sample.has_tt101 = tt101_read(&sample.tt101_millicelsius);
-    sample.has_tt102_pt103_mt104 = tt102_pt103_mt104_read(&tt102_pt103_mt104, &sample.tt102_pt103_mt104);
-    sample.has_vt105_st106 = vt105_st106_read(&vt105_st106, &sample.vt105_st106);
-    sample.has_xt107 = xt107_read(&sample.xt107_nanotesla);
-    sample.has_et110_it111_jt112 = et110_it111_jt112_read(&et110_it111_jt112, &sample.et110_it111_jt112);
-    /* Last, because it can take most of a second. */
-    sample.has_at109 = at109_read(&at109, &sample.at109);
+struct Sensors
+{
+    Tt101 tt101;
+    Tt102Pt103Mt104 tt102_pt103_mt104;
+    Vt105St106 vt105_st106;
+    Xt107 xt107;
+    At109 at109;
+    Et110It111Jt112 et110_it111_jt112;
+};
+
+/* These live here because the sensor task's stack is small. */
+constinit Sensors sensors;
+constinit Ur108 ur108;
+constinit Control control;
+
+std::optional<Sample::Utc> utc_at(int64_t now_ms)
+{
+    const auto clock = network_time_clock();
+
+    if (!clock)
+    {
+        return std::nullopt;
+    }
+    return Sample::Utc{clock->utc(now_ms), static_cast<uint32_t>((now_ms - clock->synced_ms) / 1000)};
+}
+
+Sample take_sample()
+{
+    const int64_t now_ms = uptime_ms();
+
+    /* In the order written, with AT-109 last because it can take most of a second. */
+    Sample sample             = {.uptime_ms = now_ms, .utc = utc_at(now_ms)};
+    sample.tt101_millicelsius = sensors.tt101.read();
+    sample.tt102_pt103_mt104  = sensors.tt102_pt103_mt104.read();
+    sample.vt105_st106        = sensors.vt105_st106.read();
+    sample.xt107_nanotesla    = sensors.xt107.read();
+    sample.et110_it111_jt112  = sensors.et110_it111_jt112.read();
+    sample.at109              = sensors.at109.read();
     return sample;
 }
 
-static void publish(const sample_t *sample)
+void publish(const Sample &sample)
 {
-    static ur108_t ur108;
-    const sample_text_t report = sample_to_report(sample);
-    const sample_text_t row    = sample_to_csv(sample);
-    const bool logged          = ur108_append(&ur108, SAMPLE_CSV_HEADER, row.text);
-    const system_status_t status = system_status(sample, logged, network_link());
+    const SampleText report   = sample_to_report(sample);
+    const SampleText row      = sample_to_csv(sample);
+    const bool logged         = ur108.append(sample_csv_header(), row.c_str());
+    const SystemStatus status = SystemStatus::after(sample, logged, network_link());
 
-    PRINTF("%sUR-108    %s\r\n", report.text, logged ? "saved" : "not saved");
+    PRINTF("%sUR-108    %s\r\n", report.c_str(), logged ? "saved" : "not saved");
     PRINTF("Wired     %s\r\nWi-Fi     %s\r\nSync      %s\r\n", network_wired_status(), network_wifi_status(),
            network_time_status());
-    PRINTF("Status    %s %s\r\n\r\n", system_state_name(&status), system_problems(&status, "", ", ").text);
+    PRINTF("Status    %s %s\r\n\r\n", status.state(), status.problem_names("", ", ").c_str());
 }
 
-static void sensor_task(void *unused)
+void sensor_task(void *)
 {
-    static control_t control;
     TickType_t woke = xTaskGetTickCount();
 
-    (void)unused;
-    control = control_start();
     for (;;)
     {
-        const sample_t sample = take_sample();
-        publish(&sample);
-        vTaskDelayUntil(&woke, pdMS_TO_TICKS(control.sample_interval_s * 1000U));
+        publish(take_sample());
+        vTaskDelayUntil(&woke, pdMS_TO_TICKS(control.settings.sample_interval_s * 1000));
     }
 }
 
-static void create_tasks(void)
+void create_tasks()
 {
-    if ((xTaskCreate(sensor_task, "sensors", TASK_STACK, NULL, SENSOR_PRIORITY, NULL) != pdPASS) ||
-        (xTaskCreate(network_time_task, "time", TASK_STACK, NULL, TIME_PRIORITY, NULL) != pdPASS))
+    if ((xTaskCreate(sensor_task, "sensors", task_stack, nullptr, sensor_priority, nullptr) != pdPASS) ||
+        (xTaskCreate(network_time_task, "time", task_stack, nullptr, time_priority, nullptr) != pdPASS))
     {
         PRINTF("Not enough memory to start\r\n");
     }
 }
 
-/* Never returns. */
-static void run_tasks(void)
+[[noreturn]] void run_tasks()
 {
     vTaskStartScheduler();
     fault_stop(__FILE__, __LINE__); /* only reached if FreeRTOS could not start */
 }
+} // namespace
 
-int main(void)
+int main()
 {
     /* Pins, clocks and the debug console (USB serial, 115200 baud). */
     BOARD_InitHardware();

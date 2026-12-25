@@ -39,7 +39,7 @@ bool i2c_write(uint8_t address, uint8_t reg, const uint8_t *data, size_t size)
 {
     fake_device_t *device = fake_device(address);
 
-    assert(size <= I2C_WRITE_MAX);
+    assert(size <= i2c_write_max);
     if (!transfer(address))
     {
         return false;

@@ -1,5 +1,6 @@
 #include "at109.h"
 #include "fake_platform.h"
+#include "take.h"
 extern "C" {
 #include "unity.h"
 }
@@ -18,8 +19,8 @@ static int overload_from; /* gain that overloads the analog side, even below ful
 static bool stale;      /* still showing data from another gain */
 static int measurements;
 static int highest_gain;
-static at109_t sensor;
-static at109_reading_t reading;
+static At109 sensor;
+static At109::Reading reading;
 
 static void measure(uint8_t *regs)
 {
@@ -70,8 +71,8 @@ extern "C" void setUp(void)
     stale = false;
     measurements = 0;
     highest_gain = 0;
-    memset(&sensor, 0, sizeof sensor);
-    memset(&reading, 0, sizeof reading);
+    sensor = At109{};
+    reading = {};
     reading.centicounts[0] = 5;
 }
 extern "C" void tearDown(void) {}
@@ -88,12 +89,12 @@ static void expect_the_light(double tolerance)
 {
     static const int channel[] = {12, 6, 0, 7, 8, 15, 1, 2, 9, 13, 14, 3};
 
-    TEST_ASSERT_TRUE(at109_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     for (int band = 0; band < 12; band++)
     {
         expect_near(light[channel[band]], reading.centicounts[band], tolerance);
     }
-    expect_near(light[4] + light[5], reading.centicounts[AT109_CLEAR], tolerance);
+    expect_near(light[4] + light[5], reading.centicounts[At109::clear], tolerance);
 }
 
 static void test_reports_the_bands_in_order_of_wavelength(void)
@@ -119,17 +120,17 @@ static void test_reads_light_from_dim_to_bright_on_one_scale(void)
 
 static void test_steady_light_needs_one_measurement(void)
 {
-    TEST_ASSERT_TRUE(at109_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     measurements = 0;
-    TEST_ASSERT_TRUE(at109_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(1, measurements);
 }
 
 static void test_waits_for_the_measurement_then_stops_it(void)
 {
-    sensor.gain = 8;
+    sensor = At109{8};
     light[17] = 9000;
-    TEST_ASSERT_TRUE(at109_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(1, measurements);
     TEST_ASSERT_TRUE(fake_elapsed_ms() >= 166U); /* three at 50 ms, and 15 to settle */
     TEST_ASSERT_EQUAL_INT32(0, fake_device(ADDRESS)->regs[0x80]);
@@ -138,15 +139,15 @@ static void test_waits_for_the_measurement_then_stops_it(void)
 static void test_darkness_is_a_reading(void)
 {
     memset(light, 0, sizeof light);
-    TEST_ASSERT_TRUE(at109_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(0, reading.centicounts[0]);
-    TEST_ASSERT_EQUAL_INT32(0, reading.centicounts[AT109_CLEAR]);
+    TEST_ASSERT_EQUAL_INT32(0, reading.centicounts[At109::clear]);
     TEST_ASSERT_EQUAL_INT32(10, highest_gain); /* 512x; above that gain varies too much */
 }
 
 static void expect_no_reading(void)
 {
-    TEST_ASSERT_FALSE(at109_read(&sensor, &reading));
+    TEST_ASSERT_FALSE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(5, reading.centicounts[0]);
 }
 
@@ -160,7 +161,7 @@ static void test_too_much_light_is_not_a_reading(void)
 static void test_believes_the_chip_when_it_says_it_is_overloaded(void)
 {
     overload_from = 0;
-    sensor.gain = 10;
+    sensor = At109{10};
     expect_no_reading();
     TEST_ASSERT_EQUAL_INT32(4, measurements); /* gains 10, 6, 2 and 0 */
 }
@@ -168,9 +169,9 @@ static void test_believes_the_chip_when_it_says_it_is_overloaded(void)
 static void test_keeps_a_rough_reading_if_no_finer_one_works(void)
 {
     overload_from = 1;
-    TEST_ASSERT_TRUE(at109_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(4, measurements); /* gains 0, 10, 6 and 2 */
-    expect_near(light[4] + light[5], reading.centicounts[AT109_CLEAR], 0.1);
+    expect_near(light[4] + light[5], reading.centicounts[At109::clear], 0.1);
 }
 
 static void test_reports_a_measurement_that_never_finishes(void)
@@ -198,7 +199,7 @@ static void test_recovers_from_a_failure_at_any_step(void)
 {
     unsigned steps;
 
-    TEST_ASSERT_TRUE(at109_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     steps = fake_transfer_count();
     TEST_ASSERT_TRUE(steps > 1U);
     for (unsigned step = 1; step <= steps; step++)

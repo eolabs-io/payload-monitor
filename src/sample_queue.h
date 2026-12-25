@@ -1,29 +1,38 @@
 #ifndef SAMPLE_QUEUE_H
 #define SAMPLE_QUEUE_H
 
+#include <array>
+
 #include "sample.h"
 
-/* About 17 minutes at one reading a second, in 168 KB of memory. */
-#define SAMPLE_QUEUE_CAPACITY 1000U
-
 /* Readings waiting to be sent, oldest first. Each has a sequence number that
- * counts up from 0 at power-up. Zero-initialise before first use. Not safe to
- * use from two tasks at once. */
-typedef struct
+ * counts up from 0 at power-up. Not safe to use from two tasks at once. */
+class SampleQueue
 {
-    uint32_t oldest; /* sequence number of the first one waiting */
-    uint32_t count;
-    uint32_t lost; /* since power-up, because the queue was full */
-    sample_t samples[SAMPLE_QUEUE_CAPACITY];
-} sample_queue_t;
+public:
+    /* About 17 minutes at one reading a second, in 176 KB of memory. */
+    static constexpr uint32_t capacity = 1000;
 
-/* When the queue is full the oldest reading makes way. */
-void sample_queue_push(sample_queue_t *queue, const sample_t *sample);
+    constexpr explicit SampleQueue(uint32_t first_sequence = 0) : oldest_(first_sequence) {}
 
-/* The reading with this sequence number, which must be waiting. */
-const sample_t *sample_queue_get(const sample_queue_t *queue, uint32_t sequence);
+    /* When the queue is full the oldest reading makes way. */
+    void push(const Sample &sample);
 
-/* Forget every reading before this sequence number. */
-void sample_queue_discard_before(sample_queue_t *queue, uint32_t sequence);
+    /* The reading with this sequence number, which must be waiting. */
+    const Sample &at(uint32_t sequence) const { return samples_[sequence % capacity]; }
+
+    /* Forget every reading before this sequence number. */
+    void discard_before(uint32_t sequence);
+
+    uint32_t oldest() const { return oldest_; } /* sequence number of the first one waiting */
+    uint32_t count() const { return count_; }
+    uint32_t lost() const { return lost_; } /* since power-up, because the queue was full */
+
+private:
+    uint32_t oldest_;
+    uint32_t count_ = 0;
+    uint32_t lost_  = 0;
+    std::array<Sample, capacity> samples_ = {};
+};
 
 #endif

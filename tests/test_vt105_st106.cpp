@@ -1,5 +1,6 @@
 #include "fake_platform.h"
 #include "vt105_st106.h"
+#include "take.h"
 extern "C" {
 #include "unity.h"
 }
@@ -8,8 +9,8 @@ extern "C" {
 
 #define ADDRESS 0x6BU
 
-static vt105_st106_t sensor;
-static vt105_st106_reading_t reading;
+static Vt105St106 sensor;
+static Vt105St106::Reading reading;
 
 extern "C" void setUp(void)
 {
@@ -20,14 +21,14 @@ extern "C" void setUp(void)
     fake_device(ADDRESS)->connected = true;
     fake_device(ADDRESS)->regs[0x0F] = 0x6B;
     memcpy(&fake_device(ADDRESS)->regs[0x22], raw, sizeof raw);
-    sensor = vt105_st106_t{};
-    reading = vt105_st106_reading_t{{7, 7, 7}, {7, 7, 7}};
+    sensor = Vt105St106{};
+    reading = Vt105St106::Reading{{7, 7, 7}, {7, 7, 7}};
 }
 extern "C" void tearDown(void) {}
 
 static void test_converts_motion(void)
 {
-    TEST_ASSERT_TRUE(vt105_st106_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(35, reading.st106_mdps.x);
     TEST_ASSERT_EQUAL_INT32(-35, reading.st106_mdps.y);
     TEST_ASSERT_EQUAL_INT32(-573440, reading.st106_mdps.z);
@@ -40,7 +41,7 @@ static void test_configures_the_sensor(void)
 {
     const uint8_t *regs = fake_device(ADDRESS)->regs;
 
-    TEST_ASSERT_TRUE(vt105_st106_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(0x44, regs[0x12]); /* whole samples, auto-increment */
     TEST_ASSERT_EQUAL_INT32(0xE2, regs[0x18]); /* device_conf, as ST requires */
     TEST_ASSERT_EQUAL_INT32(0x48, regs[0x10]); /* 104 Hz, +/-4 g */
@@ -50,45 +51,45 @@ static void test_configures_the_sensor(void)
 
 static void test_configures_only_once(void)
 {
-    TEST_ASSERT_TRUE(vt105_st106_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     fake_device(ADDRESS)->regs[0x10] = 0;
-    TEST_ASSERT_TRUE(vt105_st106_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(0, fake_device(ADDRESS)->regs[0x10]);
 }
 
 static void test_rejects_a_different_chip(void)
 {
     fake_device(ADDRESS)->regs[0x0F] = 0x6A;
-    TEST_ASSERT_FALSE(vt105_st106_read(&sensor, &reading));
+    TEST_ASSERT_FALSE(take(sensor, reading));
 }
 
 static void test_recovers_from_a_failure_at_any_step(void)
 {
     unsigned steps;
 
-    TEST_ASSERT_TRUE(vt105_st106_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     steps = fake_transfer_count();
     TEST_ASSERT_TRUE(steps > 1U);
     for (unsigned step = 1; step <= steps; step++)
     {
         setUp();
         fake_fail_transfer(step);
-        TEST_ASSERT_FALSE(vt105_st106_read(&sensor, &reading));
+        TEST_ASSERT_FALSE(take(sensor, reading));
         TEST_ASSERT_EQUAL_INT32(7, reading.vt105_mm_per_s2.x);
         TEST_ASSERT_EQUAL_INT32(7, reading.st106_mdps.z);
-        TEST_ASSERT_TRUE(vt105_st106_read(&sensor, &reading));
+        TEST_ASSERT_TRUE(take(sensor, reading));
         TEST_ASSERT_EQUAL_INT32(9806, reading.vt105_mm_per_s2.x);
     }
 }
 
 static void test_configures_again_after_a_reconnection(void)
 {
-    TEST_ASSERT_TRUE(vt105_st106_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     fake_device(ADDRESS)->connected = false;
-    TEST_ASSERT_FALSE(vt105_st106_read(&sensor, &reading));
+    TEST_ASSERT_FALSE(take(sensor, reading));
     fake_device(ADDRESS)->connected = true;
     fake_device(ADDRESS)->regs[0x10] = 0;
-    TEST_ASSERT_TRUE(vt105_st106_read(&sensor, &reading));
+    TEST_ASSERT_TRUE(take(sensor, reading));
     TEST_ASSERT_EQUAL_INT32(0x48, fake_device(ADDRESS)->regs[0x10]);
 }
 

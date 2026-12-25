@@ -1,22 +1,23 @@
 #include "tt101.h"
 
 #include "bytes.h"
-#include "platform.h"
+#include "i2c_device.h"
 
-#define ADDRESS         0x48U
-#define REG_TEMPERATURE 0x00U
-
-bool tt101_read(int32_t *millicelsius)
+namespace
 {
-    uint8_t raw[2];
-    int32_t sixteenths;
+constexpr I2cDevice chip{0x48};
+constexpr uint8_t reg_temperature = 0x00;
+} // namespace
 
-    if (!i2c_read(ADDRESS, REG_TEMPERATURE, raw, sizeof raw))
+std::optional<int32_t> Tt101::read()
+{
+    const auto raw = chip.read<2>(reg_temperature);
+
+    if (!raw)
     {
-        return false;
+        return std::nullopt;
     }
     /* A signed 12-bit count of 1/16 degree in the top 12 bits, high byte first. */
-    sixteenths = signed16((uint16_t)(((uint32_t)raw[0] << 8) | (raw[1] & 0xF0U))) / 16;
-    *millicelsius = (sixteenths * 1000) / 16;
-    return true;
+    const int32_t sixteenths = signed16(big_number(*raw) & 0xFFF0U) / 16;
+    return (sixteenths * 1000) / 16;
 }

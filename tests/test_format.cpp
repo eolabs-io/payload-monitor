@@ -8,8 +8,8 @@ extern "C" void tearDown(void) {}
 
 static void assert_text(const char *expected, int32_t value, unsigned places, unsigned shown)
 {
-    const decimal_text_t actual = format_decimal(value, places, shown);
-    TEST_ASSERT_EQUAL_STRING(expected, actual.text);
+    const DecimalText actual = format_decimal(value, places, shown);
+    TEST_ASSERT_EQUAL_STRING(expected, actual.c_str());
 }
 
 static void test_shows_every_place(void)
@@ -57,13 +57,20 @@ static void test_formats_the_widest_values(void)
 
 static void test_appending_stops_at_the_end_of_the_buffer(void)
 {
-    char text[] = "abc\0....#"; /* 8 bytes to use, then a guard */
+    struct
+    {
+        Text<8> text;
+        char guard = '#';
+    } held;
 
-    append_text(text, 8U, "%d", 45);
-    TEST_ASSERT_EQUAL_STRING("abc45", text);
-    append_text(text, 8U, "%s", "6789");
-    TEST_ASSERT_EQUAL_STRING("abc4567", text);
-    TEST_ASSERT_EQUAL_INT32('#', text[8]);
+    TEST_ASSERT_TRUE(held.text.empty());
+    held.text.append("%s%d", "abc", 45);
+    TEST_ASSERT_EQUAL_STRING("abc45", held.text.c_str());
+    held.text.append("%s", "6789");
+    TEST_ASSERT_EQUAL_STRING("abc4567", held.text.c_str());
+    TEST_ASSERT_EQUAL_INT32('#', held.guard);
+    held.text.clear();
+    TEST_ASSERT_TRUE(held.text.empty());
 }
 
 int main(void)

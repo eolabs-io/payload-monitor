@@ -1,11 +1,15 @@
 #ifndef TT101_H
 #define TT101_H
 
-#include <stdbool.h>
-#include <stdint.h>
+#include <cstdint>
+#include <optional>
 
-/* TT-101 board temperature: the P3T1755 on the FRDM-RW612 itself. Returns
- * false, leaving *millicelsius unchanged, if the sensor does not answer. */
-bool tt101_read(int32_t *millicelsius);
+/* TT-101 board temperature: the P3T1755 on the FRDM-RW612 itself. */
+class Tt101
+{
+public:
+    /* Thousandths of a degree C, or nothing if the sensor does not answer. */
+    std::optional<int32_t> read();
+};
 
 #endif

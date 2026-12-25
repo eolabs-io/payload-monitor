@@ -7,19 +7,22 @@
 #include "fsl_io_mux.h"
 #include "task.h"
 
+namespace
+{
 /* The red part of D2. NXP's board manual (UM12160) also connects this pin to
  * the PWM pin of the mikroBUS socket. */
-#define RED_PIN  1U
-#define BLINK_US 250000U
+constexpr uint32_t red_pin  = 1;
+constexpr uint32_t blink_us = 250000;
 
-static void set_up_red_light(void)
+void set_up_red_light()
 {
     const gpio_pin_config_t output = {kGPIO_DigitalOutput, 0U};
 
     GPIO_PortInit(GPIO, 0U);
-    GPIO_PinInit(GPIO, 0U, RED_PIN, &output);
+    GPIO_PinInit(GPIO, 0U, red_pin, &output);
     IO_MUX_SetPinMux(IO_MUX_GPIO1);
 }
+} // namespace
 
 void fault_stop(const char *file, int line)
 {
@@ -30,7 +33,7 @@ void fault_stop(const char *file, int line)
     PRINTF("\r\n%s (%s, line %d)\r\n", started ? "FreeRTOS stopped" : "Scheduler did not start", file, line);
     for (;;)
     {
-        GPIO_PortToggle(GPIO, 0U, 1UL << RED_PIN);
-        SDK_DelayAtLeastUs(BLINK_US, SystemCoreClock);
+        GPIO_PortToggle(GPIO, 0U, 1UL << red_pin);
+        SDK_DelayAtLeastUs(blink_us, SystemCoreClock);
     }
 }

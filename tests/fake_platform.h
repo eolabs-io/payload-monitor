@@ -3,7 +3,7 @@
 
 #include "platform.h"
 
-typedef struct
+struct fake_device_t
 {
     bool connected;
     uint8_t regs[256];
@@ -12,7 +12,7 @@ typedef struct
     void (*on_write)(uint8_t reg, const uint8_t *data, size_t size);
     /* Optional: answers i2c_read instead of regs, for registers wider than a byte. */
     void (*on_read)(uint8_t reg, uint8_t *data, size_t size);
-} fake_device_t;
+};
 
 void fake_reset(void);
 fake_device_t *fake_device(uint8_t address);
@@ -22,14 +22,14 @@ unsigned fake_transfer_count(void);
 uint32_t fake_elapsed_ms(void);
 
 /* The network, for time_sync. Clear it with fake_network = fake_network_t{}. */
-typedef enum
+enum fake_route_t
 {
     FAKE_NOWHERE,
     FAKE_WIRED,
     FAKE_WIFI,
-} fake_route_t;
+};
 
-typedef struct
+struct fake_network_t
 {
     bool wired_connected;
     bool wifi_available;
@@ -39,7 +39,7 @@ typedef struct
     int joins;
     int asked[3]; /* by route */
     fake_route_t route;
-} fake_network_t;
+};
 
 extern fake_network_t fake_network;
 

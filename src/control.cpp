@@ -1,126 +1,117 @@
 #include "control.h"
 
-#include <string.h>
+#include <algorithm>
+#include <cstring>
+#include <optional>
+#include <string_view>
 
-control_t control_start(void)
+namespace
 {
-    return control_t{
-        .sample_interval_s = SAMPLE_INTERVAL_S,
-        .send_interval_s   = SEND_INTERVAL_S,
-    };
-}
+constexpr double interval_max_s = 3600;
 
 /* Only plain characters, because the id is sent back inside JSON. */
-static bool is_id(const char *text)
+bool is_id(std::string_view text)
 {
-    static const char allowed[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    const size_t length         = strlen(text);
+    constexpr const char *allowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-    return (length > 0U) && (length < COMMAND_ID_SIZE) && (strspn(text, allowed) == length);
+    return !text.empty() && (text.size() < sizeof Control::Result::id) &&
+           (text.find_first_not_of(allowed) == std::string_view::npos);
 }
 
-static bool set_interval(uint32_t *interval_s, const cJSON *value)
+bool set_interval(uint32_t &interval_s, const cJSON *value)
 {
-    const double seconds = cJSON_IsNumber(value) ? value->valuedouble : 0.0;
+    const double seconds = cJSON_IsNumber(value) ? value->valuedouble : 0;
 
-    if ((seconds < 1.0) || (seconds > INTERVAL_MAX_S) || (seconds != (double)(uint32_t)seconds))
+    if ((seconds < 1) || (seconds > interval_max_s) || (seconds != static_cast<uint32_t>(seconds)))
     {
         return false;
     }
-    *interval_s = (uint32_t)seconds;
+    interval_s = static_cast<uint32_t>(seconds);
     return true;
 }
 
-static bool do_action(control_t *control, const cJSON *action)
+bool do_action(Settings &settings, const cJSON *action)
 {
-    if (strcmp(action->string, "set_sample_interval_s") == 0)
+    const std::string_view name = action->string;
+
+    if (name == "set_sample_interval_s")
     {
-        return set_interval(&control->sample_interval_s, action);
+        return set_interval(settings.sample_interval_s, action);
     }
-    if (strcmp(action->string, "set_send_interval_s") == 0)
+    if (name == "set_send_interval_s")
     {
-        return set_interval(&control->send_interval_s, action);
+        return set_interval(settings.send_interval_s, action);
     }
-    if (strcmp(action->string, "sample_now") == 0)
+    if (name == "sample_now")
     {
-        control->sample_now = true;
+        settings.sample_now = true;
         return cJSON_IsTrue(action);
     }
     return false;
 }
 
-/* Everything in a command except its id is an action. Works on a copy, so that
- * a command with a mistake in it changes nothing. */
-static bool carry_out(control_t *control, const cJSON *command)
+/* The settings after a command, or nothing if there is a mistake anywhere in it.
+ * Everything in a command except its id is an action. */
+std::optional<Settings> carry_out(Settings settings, const cJSON *command)
 {
-    control_t changed = *control;
-    unsigned actions  = 0;
+    unsigned actions = 0;
 
-    for (const cJSON *item = command->child; item != NULL; item = item->next)
+    for (const cJSON *item = command->child; item != nullptr; item = item->next)
     {
-        if (strcmp(item->string, "id") != 0)
+        if (std::string_view(item->string) != "id")
         {
-            if (!do_action(&changed, item))
+            if (!do_action(settings, item))
             {
-                return false;
+                return std::nullopt;
             }
             actions++;
         }
     }
-    if (actions == 0U)
-    {
-        return false;
-    }
-    *control = changed;
-    return true;
+    return (actions > 0) ? std::optional(settings) : std::nullopt;
 }
+} // namespace
 
-static command_result_t *find_result(control_t *control, const char *id)
+Control::Result *Control::find_result(const char *id)
 {
-    for (uint32_t i = 0; i < COMMANDS_REMEMBERED; i++)
-    {
-        if (strcmp(control->results[i].id, id) == 0)
-        {
-            return &control->results[i];
-        }
-    }
-    return NULL;
+    const auto found = std::ranges::find_if(results_, [&](const Result &r) { return strcmp(r.id, id) == 0; });
+
+    return (found != results_.end()) ? &*found : nullptr;
 }
 
-static void handle(control_t *control, const cJSON *command)
+void Control::handle_one(const cJSON *command)
 {
     const char *id = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(command, "id"));
-    command_result_t *result;
 
-    if ((id == NULL) || !is_id(id))
+    if ((id == nullptr) || !is_id(id))
     {
         return;
     }
-    result = find_result(control, id);
-    if (result == NULL)
+    Result *result = find_result(id);
+    if (result == nullptr)
     {
-        const bool done = carry_out(control, command);
+        const auto changed = carry_out(settings, command);
 
-        result  = &control->results[control->next_result];
-        *result = command_result_t{.rejected = !done};
-        (void)strcpy(result->id, id);
-        control->next_result = (control->next_result + 1U) % COMMANDS_REMEMBERED;
+        settings     = changed.value_or(settings);
+        result       = &results_[next_result_];
+        next_result_ = (next_result_ + 1) % remembered;
+        *result      = Result{.rejected = !changed};
+        (void)strcpy(result->id, id); /* is_id has checked that it fits */
     }
     result->reported = false;
 }
 
-void control_handle(control_t *control, const cJSON *commands)
+void Control::handle(const cJSON *commands)
 {
-    for (int i = 0; i < COMMANDS_PER_REPLY; i++)
+    for (int i = 0; i < commands_per_reply; i++)
     {
-        handle(control, cJSON_GetArrayItem(commands, i));
+        handle_one(cJSON_GetArrayItem(commands, i));
     }
 }
 
-void control_results_delivered(control_t *control)
+void Control::results_delivered()
 {
-    for (uint32_t i = 0; i < COMMANDS_REMEMBERED; i++)
+    for (Result &result : results_)
     {
-        control->results[i].reported = true;
+        result.reported = true;
     }
 }

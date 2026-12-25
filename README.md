@@ -1,6 +1,6 @@
 # starfall
 
-Firmware for the NXP FRDM-RW612, built on MCUXpresso SDK v26.12.00. Once a
+Firmware for the NXP FRDM-RW612 in C++20, built on MCUXpresso SDK v26.12.00 (which is C). Once a
 second it reads every sensor, prints the results over USB serial (115200 baud)
 and appends a row to `STARFALL.CSV` on the OpenLog's microSD card.
 
@@ -108,6 +108,8 @@ light twice a second until it is reset. The console says where it failed.
 - `network_time.cpp`: time server requests
 - `config/`: our changes to NXP's settings
 - `src/`: device drivers and formatting with no NXP code, so they run on a Mac
+- `nxp_network.h`: how to include NXP's network headers from C++
+- `mac.sh`: how the scripts compile C++ for the Mac
 - `server/`: the server and the pretend board (Python, nothing to install)
 - `TAGS.md`, `docs/legend.svg`: the tag legend
 - `tests/`: unit tests for `src/`, with a simulated I2C bus; `server/` has its own

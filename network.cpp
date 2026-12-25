@@ -15,35 +15,35 @@
 
 /* Not const only because NXP's functions do not promise to leave it alone. */
 static char wifi_label[] = "starfall";
-#define WIFI_ADDRESS_MS 10000U
-#define POLL_MS         500U
+static constexpr uint32_t wifi_address_ms = 10000;
+static constexpr uint32_t poll_ms         = 500;
 
 /* Each connection has its own name servers, but the network software keeps
  * only the last ones it was given. */
-typedef struct
+struct Route
 {
-    struct netif *port;
+    netif *port;
     ip_addr_t name_servers[DNS_MAX_SERVERS];
-} route_t;
+};
 
-typedef enum
+enum class WifiState
 {
-    WIFI_NOT_STARTED,
-    WIFI_READY,
-    WIFI_JOINED,
-    WIFI_UNUSABLE,
-} wifi_state_t;
+    not_started,
+    ready,
+    joined,
+    unusable,
+};
 
-static struct netif wired_port;
-static route_t wired = {.port = &wired_port};
-static route_t wifi;
-static wifi_state_t wifi_state;
+static netif wired_port;
+static Route wired = {.port = &wired_port};
+static Route wifi;
+static WifiState wifi_state = WifiState::not_started;
 static volatile bool started;
 static const char *volatile wifi_status = "not needed";
-static volatile network_link_t in_use = NETWORK_NONE;
+static volatile NetworkLink in_use = NetworkLink::none;
 
 /* For both of these the caller holds the network lock. */
-static void remember_name_servers(route_t *route)
+static void remember_name_servers(Route *route)
 {
     for (u8_t i = 0; i < DNS_MAX_SERVERS; i++)
     {
@@ -51,7 +51,7 @@ static void remember_name_servers(route_t *route)
     }
 }
 
-static void take(const route_t *route)
+static void take(const Route *route)
 {
     netif_set_default(route->port);
     for (u8_t i = 0; i < DNS_MAX_SERVERS; i++)
@@ -61,7 +61,7 @@ static void take(const route_t *route)
 }
 
 /* Runs with the lock held, just after the wired port is given an address. */
-static void on_port_change(struct netif *port, netif_nsc_reason_t reason, const netif_ext_callback_args_t *details)
+static void on_port_change(netif *port, netif_nsc_reason_t reason, const netif_ext_callback_args_t *details)
 {
     (void)details;
     if ((port == wired.port) && ((reason & LWIP_NSC_IPV4_ADDR_VALID) != 0U))
@@ -70,7 +70,7 @@ static void on_port_change(struct netif *port, netif_nsc_reason_t reason, const 
     }
 }
 
-void network_start(void)
+void network_start()
 {
     static netif_ext_callback_t callback;
 
@@ -83,7 +83,7 @@ void network_start(void)
     started = true;
 }
 
-static bool has_link(struct netif *port)
+static bool has_link(netif *port)
 {
     bool has;
 
@@ -93,7 +93,7 @@ static bool has_link(struct netif *port)
     return has;
 }
 
-static bool has_address(struct netif *port)
+static bool has_address(netif *port)
 {
     bool has;
 
@@ -103,23 +103,23 @@ static bool has_address(struct netif *port)
     return has;
 }
 
-bool network_wired_ready(void)
+bool network_wired_ready()
 {
     return started && has_address(wired.port);
 }
 
-network_link_t network_link(void)
+NetworkLink network_link()
 {
-    const network_link_t link = in_use;
+    const NetworkLink link = in_use;
 
-    if (link == NETWORK_NONE)
+    if (link == NetworkLink::none)
     {
-        return NETWORK_NONE;
+        return NetworkLink::none;
     }
-    return has_address((link == NETWORK_WIRED) ? wired.port : wifi.port) ? link : NETWORK_NONE;
+    return has_address((link == NetworkLink::wired) ? wired.port : wifi.port) ? link : NetworkLink::none;
 }
 
-const char *network_wired_status(void)
+const char *network_wired_status()
 {
     if (network_wired_ready())
     {
@@ -128,12 +128,12 @@ const char *network_wired_status(void)
     return (started && has_link(wired.port)) ? "waiting for an address" : "no cable";
 }
 
-const char *network_wifi_status(void)
+const char *network_wifi_status()
 {
     return wifi_status;
 }
 
-bool network_use_wired(void)
+bool network_use_wired()
 {
     if (!network_wired_ready())
     {
@@ -142,43 +142,43 @@ bool network_use_wired(void)
     LOCK_TCPIP_CORE();
     take(&wired);
     UNLOCK_TCPIP_CORE();
-    in_use = NETWORK_WIRED;
+    in_use = NetworkLink::wired;
     return true;
 }
 
-static void on_wifi_change(bool connected)
+static void on_wifi_change(bool)
 {
-    (void)connected; /* the driver reconnects; unanswered questions show if it cannot */
+    /* The driver reconnects; unanswered questions show if it cannot. */
 }
 
-static wifi_state_t start_wifi(void)
+static WifiState start_wifi()
 {
     if (sizeof WIFI_SSID == 1U)
     {
         wifi_status = "no name set, see README";
-        return WIFI_UNUSABLE;
+        return WifiState::unusable;
     }
     wifi_status = "starting";
     if ((WPL_Init() != WPLRET_SUCCESS) || (WPL_Start(on_wifi_change) != WPLRET_SUCCESS) ||
         (WPL_AddNetwork(WIFI_SSID, WIFI_PASSWORD, wifi_label) != WPLRET_SUCCESS))
     {
         wifi_status = "did not start, check the name and password";
-        return WIFI_UNUSABLE;
+        return WifiState::unusable;
     }
-    return WIFI_READY;
+    return WifiState::ready;
 }
 
 /* NXP's code can report success early, when the wired port gets an address. */
-static bool wait_for_wifi_address(void)
+static bool wait_for_wifi_address()
 {
-    for (uint32_t waited = 0; (waited < WIFI_ADDRESS_MS) && !has_address(wifi.port); waited += POLL_MS)
+    for (uint32_t waited = 0; (waited < wifi_address_ms) && !has_address(wifi.port); waited += poll_ms)
     {
-        vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+        vTaskDelay(pdMS_TO_TICKS(poll_ms));
     }
     return has_address(wifi.port);
 }
 
-static wifi_state_t join_wifi(void)
+static WifiState join_wifi()
 {
     wifi_status = "joining";
     wifi.port   = net_get_sta_interface();
@@ -186,42 +186,42 @@ static wifi_state_t join_wifi(void)
     {
         (void)WPL_Leave();
         wifi_status = "cannot join, will retry";
-        return WIFI_READY;
+        return WifiState::ready;
     }
     LOCK_TCPIP_CORE();
     remember_name_servers(&wifi);
     UNLOCK_TCPIP_CORE();
     wifi_status = "connected";
-    return WIFI_JOINED;
+    return WifiState::joined;
 }
 
-bool network_use_wifi(void)
+bool network_use_wifi()
 {
-    if (wifi_state == WIFI_NOT_STARTED)
+    if (wifi_state == WifiState::not_started)
     {
         wifi_state = start_wifi();
     }
-    if (wifi_state == WIFI_READY)
+    if (wifi_state == WifiState::ready)
     {
         wifi_state = join_wifi();
     }
-    if (wifi_state != WIFI_JOINED)
+    if (wifi_state != WifiState::joined)
     {
         return false;
     }
     LOCK_TCPIP_CORE();
     take(&wifi);
     UNLOCK_TCPIP_CORE();
-    in_use = NETWORK_WIFI;
+    in_use = NetworkLink::wifi;
     return true;
 }
 
-void network_leave_wifi(void)
+void network_leave_wifi()
 {
-    if (wifi_state == WIFI_JOINED)
+    if (wifi_state == WifiState::joined)
     {
         (void)WPL_Leave();
-        wifi_state  = WIFI_READY;
+        wifi_state  = WifiState::ready;
         wifi_status = "not needed";
     }
 }

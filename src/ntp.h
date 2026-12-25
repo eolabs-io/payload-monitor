@@ -1,34 +1,34 @@
 #ifndef NTP_H
 #define NTP_H
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <span>
 
 /* Asking an internet time server for UTC (SNTP, RFC 4330). */
 
-#define NTP_PACKET_SIZE 48U
+using NtpPacket = std::array<uint8_t, 48>;
 
 /* A reply's timing error is at most half its round trip, so refusing slow
  * replies keeps each sync within 50 ms of the server. */
-#define NTP_MAX_ROUND_TRIP_MS 100
+constexpr int64_t ntp_max_round_trip_ms = 100;
 
-/* How this board's uptime relates to UTC, once has_utc is true. */
-typedef struct
+/* How this board's uptime relates to UTC. There is none until the first sync. */
+struct UtcClock
 {
-    bool has_utc;
     int64_t utc_at_start_ms; /* UTC when uptime was zero, in ms since 1970 */
     int64_t synced_ms;       /* uptime at the last sync */
-} utc_clock_t;
+
+    constexpr int64_t utc(int64_t uptime_ms) const { return utc_at_start_ms + uptime_ms; }
+};
 
 /* id is any hard-to-guess number; the server sends it back. */
-void ntp_request(uint8_t packet[NTP_PACKET_SIZE], uint64_t id);
+NtpPacket ntp_request(uint64_t id);
 
-/* Set the clock from a reply. sent_ms and received_ms are uptimes. Returns
- * false, leaving the clock alone, if the reply cannot be trusted. */
-bool ntp_sync(utc_clock_t *clock, const uint8_t *reply, size_t size, uint64_t id, int64_t sent_ms,
-              int64_t received_ms);
-
-int64_t utc_from_uptime(const utc_clock_t *clock, int64_t uptime_ms);
+/* The clock according to a reply, or nothing if it cannot be trusted. sent_ms and
+ * received_ms are uptimes. */
+std::optional<UtcClock> ntp_read_reply(std::span<const uint8_t> reply, uint64_t id, int64_t sent_ms,
+                                       int64_t received_ms);
 
 #endif

@@ -8,6 +8,10 @@ Our code must be C++ (C++20, no exceptions, no RTTI). NXP's SDK and the files
 copied into `frdmrw612/` stay C. `fault.h` is included by both. NXP headers that
 do not say they are C go through `nxp_network.h` or `extern "C"`.
 
+- Something that may be missing is a `std::optional`, not a flag and a value.
+- No memory from the heap in our code, apart from cJSON; text goes in `Text<Size>`.
+- Types are `CamelCase`; functions, variables and constants are `snake_case`.
+
 ## Scope of ub-mode
 
 - **Applies to** code we write here: `main.cpp`, `fault.cpp`, `platform.cpp`, `network.cpp`,
