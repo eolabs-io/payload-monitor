@@ -1,4 +1,4 @@
-#include "core/instruments/xt107.hpp"
+#include "core/instruments/mmc5983ma.hpp"
 #include "core/sampling/sample.hpp"
 #include "support/fake_hardware.hpp"
 #include "support/take.hpp"
@@ -18,7 +18,7 @@ static int32_t polarity;
 static bool finishes;
 static FakeI2cBus bus;
 static FakeTimer timer;
-static Xt107 sensor{bus, timer};
+static Mmc5983ma sensor{bus, timer};
 static Vector3 nanotesla;
 
 static void measure(uint8_t *regs)

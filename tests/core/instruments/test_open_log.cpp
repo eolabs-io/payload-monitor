@@ -1,4 +1,4 @@
-#include "core/instruments/ur108.hpp"
+#include "core/instruments/open_log.hpp"
 #include "support/fake_hardware.hpp"
 extern "C" {
 #include "unity.h"
@@ -12,7 +12,7 @@ extern "C" {
 #define HEADER  "a,b\r\n"
 
 static FakeI2cBus bus;
-static std::optional<Ur108> logger;
+static std::optional<OpenLog> logger;
 static char file_name[32];
 static char contents[512];
 static size_t synced; /* bytes safely on the card */

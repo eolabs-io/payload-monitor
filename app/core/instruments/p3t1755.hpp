@@ -1,5 +1,5 @@
-#ifndef TT101_HPP
-#define TT101_HPP
+#ifndef P3T1755_HPP
+#define P3T1755_HPP
 
 #include <cstdint>
 #include <optional>
@@ -7,11 +7,11 @@
 #include "core/instruments/i2c_device.hpp"
 #include "core/interfaces/sensor.hpp"
 
-/* TT-101 board temperature: the P3T1755 on the FRDM-RW612 itself. */
-class Tt101 final : public Sensor
+/* The P3T1755 on the FRDM-RW612 itself: TT-101 board temperature. */
+class P3t1755 final : public Sensor
 {
 public:
-    constexpr Tt101(I2cBus &bus) : chip_(bus, 0x48) {}
+    constexpr P3t1755(I2cBus &bus) : chip_(bus, 0x48) {}
 
     /* Thousandths of a degree C, or nothing if the sensor does not answer. */
     std::optional<int32_t> read();

@@ -1,7 +1,7 @@
 #ifndef RECORDER_HPP
 #define RECORDER_HPP
 
-#include "core/instruments/ur108.hpp"
+#include "core/instruments/open_log.hpp"
 #include "core/messaging/control.hpp"
 #include "core/sampling/station.hpp"
 #include "hal/network/network.hpp"
@@ -12,7 +12,7 @@
 class Recorder final : public RtosTask
 {
 public:
-    constexpr Recorder(Station &station, Ur108 &log, const Control &control, Network &network,
+    constexpr Recorder(Station &station, OpenLog &log, const Control &control, Network &network,
                        const TimeKeeper &time)
         : station_(station), log_(log), control_(control), network_(network), time_(time)
     {
@@ -23,7 +23,7 @@ private:
     void publish(const Sample &sample);
 
     Station &station_;
-    Ur108 &log_;
+    OpenLog &log_;
     const Control &control_;
     Network &network_;
     const TimeKeeper &time_;

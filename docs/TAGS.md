@@ -86,6 +86,6 @@ ISO 1219 covers hydraulic and pneumatic circuits. Starfall has none, so no ISO
 - A tag belongs to the job, not the part: a replacement part keeps the tag.
 - Numbers are never reused. The next free number is 113.
 - Units are metric and appear in the log's column names, such as `PT-103_bar`.
-- In code, tags have no dash: class `Tt101`, variable `tt101`. A chip that makes
-  several measurements has a class named after the chip, such as `Bme280`, and
-  each of its tags has its own place in `Sample`, such as `tt102_millicelsius`.
+- In code, classes are named after parts and values after tags, without the
+  dash. The class for the BME280 is `Bme280`, and what it measures goes in
+  `Sample` as `tt102_millicelsius`, `pt103_pascals` and `mt104_millipercent`.

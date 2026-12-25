@@ -1,5 +1,5 @@
-#include "core/instruments/tt101.hpp"
-#include "core/instruments/xt107.hpp"
+#include "core/instruments/mmc5983ma.hpp"
+#include "core/instruments/p3t1755.hpp"
 #include "core/sampling/station.hpp"
 #include "support/fake_hardware.hpp"
 extern "C" {
@@ -45,9 +45,9 @@ extern "C" void tearDown(void) {}
 
 static void test_a_sample_holds_the_readings_of_the_sensors_that_answer(void)
 {
-    Tt101 tt101{bus};
-    Xt107 xt107{bus, timer};
-    Sensor *const sensors[] = {&tt101, &xt107};
+    P3t1755 p3t1755{bus};
+    Mmc5983ma mmc5983ma{bus, timer};
+    Sensor *const sensors[] = {&p3t1755, &mmc5983ma};
 
     bus.device(0x48).connected = true;
     bus.device(0x48).regs[0] = 0x19;

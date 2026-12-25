@@ -1,4 +1,4 @@
-#include "core/instruments/tt101.hpp"
+#include "core/instruments/p3t1755.hpp"
 
 #include "core/instruments/bytes.hpp"
 #include "core/sampling/sample.hpp"
@@ -8,7 +8,7 @@ namespace
 constexpr uint8_t reg_temperature = 0x00;
 } // namespace
 
-std::optional<int32_t> Tt101::read()
+std::optional<int32_t> P3t1755::read()
 {
     const auto raw = chip_.read<2>(reg_temperature);
 
@@ -21,7 +21,7 @@ std::optional<int32_t> Tt101::read()
     return (sixteenths * 1000) / 16;
 }
 
-void Tt101::read_into(Sample &sample)
+void P3t1755::read_into(Sample &sample)
 {
     sample.tt101_millicelsius = read();
 }

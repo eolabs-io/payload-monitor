@@ -1,4 +1,4 @@
-#include "core/instruments/tt101.hpp"
+#include "core/instruments/p3t1755.hpp"
 #include "core/sampling/sample.hpp"
 #include "support/fake_hardware.hpp"
 #include "support/take.hpp"
@@ -9,7 +9,7 @@ extern "C" {
 #define ADDRESS 0x48U
 
 static FakeI2cBus bus;
-static Tt101 sensor{bus};
+static P3t1755 sensor{bus};
 
 extern "C" void setUp(void)
 {

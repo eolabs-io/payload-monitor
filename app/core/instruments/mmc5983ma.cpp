@@ -1,4 +1,4 @@
-#include "core/instruments/xt107.hpp"
+#include "core/instruments/mmc5983ma.hpp"
 
 #include "core/sampling/sample.hpp"
 
@@ -39,7 +39,7 @@ int32_t field(int32_t set, int32_t reset)
 } // namespace
 
 /* Measure after magnetising the sensor one way or the other. */
-std::optional<Vector3> Xt107::measure(uint8_t polarity)
+std::optional<Vector3> Mmc5983ma::measure(uint8_t polarity)
 {
     if (!chip_.write(reg::control_0, polarity))
     {
@@ -63,7 +63,7 @@ std::optional<Vector3> Xt107::measure(uint8_t polarity)
     return Vector3{counts(*raw, 0), counts(*raw, 1), counts(*raw, 2)};
 }
 
-std::optional<Vector3> Xt107::read()
+std::optional<Vector3> Mmc5983ma::read()
 {
     if (chip_.read_byte(reg::product_id) != product_id)
     {
@@ -82,7 +82,7 @@ std::optional<Vector3> Xt107::read()
     return Vector3{field(set->x, reset->x), field(set->y, reset->y), field(set->z, reset->z)};
 }
 
-void Xt107::read_into(Sample &sample)
+void Mmc5983ma::read_into(Sample &sample)
 {
     sample.xt107_nanotesla = read();
 }

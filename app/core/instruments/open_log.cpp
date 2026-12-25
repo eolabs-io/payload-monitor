@@ -1,4 +1,4 @@
-#include "core/instruments/ur108.hpp"
+#include "core/instruments/open_log.hpp"
 
 #include <string_view>
 
@@ -17,12 +17,12 @@ constexpr uint8_t status_file_open  = 0x08;
 constexpr std::string_view file_name = "STARFALL.CSV";
 } // namespace
 
-bool Ur108::write(uint8_t reg, std::string_view text)
+bool OpenLog::write(uint8_t reg, std::string_view text)
 {
     return bus_.write(address, reg, reinterpret_cast<const uint8_t *>(text.data()), text.size());
 }
 
-bool Ur108::status_has(uint8_t wanted)
+bool OpenLog::status_has(uint8_t wanted)
 {
     uint8_t status;
 
@@ -30,7 +30,7 @@ bool Ur108::status_has(uint8_t wanted)
     return write(reg::status, "") && bus_.receive(address, &status, 1U) && ((status & wanted) == wanted);
 }
 
-bool Ur108::write_text(std::string_view text)
+bool OpenLog::write_text(std::string_view text)
 {
     while (!text.empty())
     {
@@ -45,13 +45,13 @@ bool Ur108::write_text(std::string_view text)
     return true;
 }
 
-bool Ur108::start(const char *header)
+bool OpenLog::start(const char *header)
 {
     return status_has(status_card_ready) && write(reg::open_file, file_name) && status_has(status_file_open) &&
            write_text(header);
 }
 
-bool Ur108::append(const char *header, const char *line)
+bool OpenLog::append(const char *header, const char *line)
 {
     /* Sync every line so that losing power costs at most one. */
     started_ = (started_ || start(header)) && write_text(line) && write(reg::sync, "");

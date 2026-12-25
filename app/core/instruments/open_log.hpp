@@ -1,15 +1,15 @@
-#ifndef UR108_HPP
-#define UR108_HPP
+#ifndef OPEN_LOG_HPP
+#define OPEN_LOG_HPP
 
 #include <string_view>
 
 #include "core/interfaces/i2c_bus.hpp"
 
-/* UR-108 data recorder: SparkFun Qwiic OpenLog, DEV-15164. */
-class Ur108
+/* The SparkFun Qwiic OpenLog, DEV-15164: UR-108 data recorder. */
+class OpenLog
 {
 public:
-    constexpr explicit Ur108(I2cBus &bus) : bus_(bus) {}
+    constexpr explicit OpenLog(I2cBus &bus) : bus_(bus) {}
 
     /* Append a line to STARFALL.CSV on the microSD card, writing the header first
      * whenever the file has just been opened. Returns false if there is no logger

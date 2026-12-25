@@ -44,7 +44,7 @@ do not say they are C go through `app/hal/network/nxp_network.hpp` or `extern "C
 - Code that calls NXP's drivers goes in `app/hal/`, behind an interface from
   `app/core/interfaces/` if core uses it.
 - C++ headers end in `.hpp`; `.h` is for files that C reads too, and for macros.
-- Includes are written from `app/`: `#include "core/instruments/tt101.hpp"`.
+- Includes are written from `app/`: `#include "core/instruments/p3t1755.hpp"`.
 - A test has the same folder under `tests/` as its code has under `app/`.
 
 ## Check

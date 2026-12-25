@@ -5,10 +5,10 @@ mcux_add_source(
             core/instruments/bme280.cpp
             core/instruments/ina228.cpp
             core/instruments/ism330dhcx.cpp
+            core/instruments/mmc5983ma.cpp
+            core/instruments/open_log.cpp
+            core/instruments/p3t1755.cpp
             core/instruments/tcs3448.cpp
-            core/instruments/tt101.cpp
-            core/instruments/ur108.cpp
-            core/instruments/xt107.cpp
             core/messaging/control.cpp
             core/messaging/upload.cpp
             core/sampling/format.cpp
@@ -30,5 +30,5 @@ mcux_add_source(
             tasks/time_keeper.cpp
 )
 
-# Includes are written from this folder, as in "core/instruments/tt101.hpp".
+# Includes are written from this folder, as in "core/instruments/p3t1755.hpp".
 mcux_add_include(INCLUDES .)
