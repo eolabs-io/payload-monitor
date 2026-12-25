@@ -5,8 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Everything the sensor code needs from the hardware. platform.c provides it on
- * the board; tests/fake_platform.c provides it on the Mac. */
+/* Everything the sensor code needs from the hardware. platform.cpp provides it on
+ * the board; tests/fake_platform.cpp provides it on the Mac. */
 
 /* Most data bytes one i2c_write can carry; OpenLog cannot accept more. */
 #define I2C_WRITE_MAX 31U

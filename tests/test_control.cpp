@@ -1,13 +1,15 @@
 #include "control.h"
+extern "C" {
 #include "unity.h"
+}
 
 #include <stdio.h>
 #include <string.h>
 
 static control_t control;
 
-void setUp(void) { control = control_start(); }
-void tearDown(void) {}
+extern "C" void setUp(void) { control = control_start(); }
+extern "C" void tearDown(void) {}
 
 static void handle(const char *json)
 {

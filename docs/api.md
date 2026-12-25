@@ -1,6 +1,6 @@
 # Server API, version 1
 
-The board (`src/upload.c`, `src/control.c`) and the server
+The board (`src/upload.cpp`, `src/control.cpp`) and the server
 (`server/starfall_server.py`) both follow this page.
 
 Every request carries a key: `Authorization: Bearer <key>`. There are two keys:

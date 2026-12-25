@@ -1,4 +1,6 @@
+extern "C" {
 #include "unity.h"
+}
 #include "upload.h"
 
 #include <stdio.h>
@@ -21,16 +23,16 @@ static control_t control;
 static upload_t upload;
 static system_status_t status;
 
-void setUp(void)
+extern "C" void setUp(void)
 {
     queue.oldest = 0;
     queue.count = 0;
     queue.lost = 0;
-    status = (system_status_t){.network = NETWORK_WIRED, .uptime_s = 61, .has_clock = true, .clock_age_s = 42};
+    status = system_status_t{.network = NETWORK_WIRED, .uptime_s = 61, .has_clock = true, .clock_age_s = 42};
     control = control_start();
     memset(&upload, 0, sizeof upload);
 }
-void tearDown(void) {}
+extern "C" void tearDown(void) {}
 
 static void push(const sample_t *sample, unsigned times)
 {
@@ -86,7 +88,7 @@ static void test_readings_from_before_the_first_sync_get_their_time(void)
 
 static void test_nothing_is_sent_before_the_clock_is_set(void)
 {
-    const utc_clock_t unset = {0};
+    const utc_clock_t unset = {};
 
     push(&full, 1);
     TEST_ASSERT_FALSE(upload_build(&upload, &id, &queue, &unset, &control, &status));

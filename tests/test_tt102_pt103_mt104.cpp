@@ -1,6 +1,8 @@
 #include "tt102_pt103_mt104.h"
 #include "fake_platform.h"
+extern "C" {
 #include "unity.h"
+}
 
 #include <string.h>
 
@@ -24,7 +26,7 @@ static void set_raw(uint32_t pressure, uint32_t temperature, uint32_t humidity)
     memcpy(&fake_device(ADDRESS)->regs[0xF7], raw, sizeof raw);
 }
 
-void setUp(void)
+extern "C" void setUp(void)
 {
     fake_device_t *device;
 
@@ -35,10 +37,10 @@ void setUp(void)
     memcpy(&device->regs[0x88], calibration_low, sizeof calibration_low);
     memcpy(&device->regs[0xE1], calibration_high, sizeof calibration_high);
     set_raw(415148, 519888, 30000);
-    sensor = (tt102_pt103_mt104_t){0};
-    reading = (tt102_pt103_mt104_reading_t){1, 2, 3};
+    sensor = tt102_pt103_mt104_t{};
+    reading = tt102_pt103_mt104_reading_t{1, 2, 3};
 }
-void tearDown(void) {}
+extern "C" void tearDown(void) {}
 
 static void assert_reading(int32_t millicelsius, int32_t pascals, int32_t humidity)
 {
@@ -106,7 +108,7 @@ static void test_rejects_a_different_chip(void)
 static void test_rejects_a_different_chip_swapped_in_later(void)
 {
     assert_reading(25080, 100653, 54997);
-    reading = (tt102_pt103_mt104_reading_t){1, 2, 3};
+    reading = tt102_pt103_mt104_reading_t{1, 2, 3};
     fake_device(ADDRESS)->connected = false;
     assert_no_reading();
     fake_device(ADDRESS)->connected = true;
@@ -157,7 +159,7 @@ static void test_starts_again_after_a_replacement(void)
 {
     assert_reading(25080, 100653, 54997);
     fake_device(ADDRESS)->connected = false;
-    reading = (tt102_pt103_mt104_reading_t){1, 2, 3};
+    reading = tt102_pt103_mt104_reading_t{1, 2, 3};
     assert_no_reading();
     fake_device(ADDRESS)->connected = true;
     fake_device(ADDRESS)->regs[0x88] = 0x60; /* a different unit's calibration */

@@ -3,8 +3,8 @@
 
 #include <stdbool.h>
 
-/* The two ways to reach the network. network.c provides them on the board;
- * tests/fake_platform.c provides them on the Mac. */
+/* The two ways to reach the network. network.cpp provides them on the board;
+ * tests/fake_platform.cpp provides them on the Mac. */
 
 typedef enum
 {

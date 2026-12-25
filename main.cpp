@@ -1,5 +1,7 @@
 #include "FreeRTOS.h"
+extern "C" {
 #include "app.h"
+}
 #include "at109.h"
 #include "board_network.h"
 #include "board_platform.h"

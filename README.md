@@ -101,11 +101,11 @@ light twice a second until it is reset. The console says where it failed.
 
 ## Layout
 
-- `main.c`: hardware start-up and the main loop
-- `fault.c`: what the board does if FreeRTOS fails
-- `platform.c`: I2C and delays, using the NXP SDK
-- `network.c`, `wired_port.c`: the wired port and Wi-Fi
-- `network_time.c`: time server requests
+- `main.cpp`: hardware start-up and the main loop
+- `fault.cpp`: what the board does if FreeRTOS fails
+- `platform.cpp`: I2C and delays, using the NXP SDK
+- `network.cpp`, `wired_port.cpp`: the wired port and Wi-Fi
+- `network_time.cpp`: time server requests
 - `config/`: our changes to NXP's settings
 - `src/`: device drivers and formatting with no NXP code, so they run on a Mac
 - `server/`: the server and the pretend board (Python, nothing to install)
@@ -125,7 +125,7 @@ Output: `build/starfall.elf` and `build/starfall.bin`.
 
     ./test.sh                   # runs on the Mac, no board needed
 
-New `.c` files must be added to `CMakeLists.txt`; `test.sh` finds them itself.
+New `.cpp` files must be added to `CMakeLists.txt`; `test.sh` finds them itself.
 
 ## SDK
 

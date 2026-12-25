@@ -1,8 +1,10 @@
 #include "format.h"
+extern "C" {
 #include "unity.h"
+}
 
-void setUp(void) {}
-void tearDown(void) {}
+extern "C" void setUp(void) {}
+extern "C" void tearDown(void) {}
 
 static void assert_text(const char *expected, int32_t value, unsigned places, unsigned shown)
 {

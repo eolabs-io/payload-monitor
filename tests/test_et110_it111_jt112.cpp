@@ -1,6 +1,8 @@
 #include "et110_it111_jt112.h"
 #include "fake_platform.h"
+extern "C" {
 #include "unity.h"
+}
 
 #include <string.h>
 
@@ -82,7 +84,7 @@ static void on_read(uint8_t reg, uint8_t *data, size_t size)
     }
 }
 
-void setUp(void)
+extern "C" void setUp(void)
 {
     fake_reset();
     fake_device(ADDRESS)->connected = true;
@@ -99,9 +101,9 @@ void setUp(void)
     energy = 41.0;
     counted_ms = 0;
     memset(&sensor, 0, sizeof sensor);
-    reading = (et110_it111_jt112_reading_t){5, 5, 5};
+    reading = et110_it111_jt112_reading_t{5, 5, 5};
 }
-void tearDown(void) {}
+extern "C" void tearDown(void) {}
 
 static void expect_near(int32_t expected, int32_t actual, int32_t tolerance)
 {
@@ -189,7 +191,7 @@ static void expect_no_reading(void)
 static void test_starts_again_after_the_sensor_loses_power(void)
 {
     expect_reading(3300, 120000, 396000);
-    reading = (et110_it111_jt112_reading_t){5, 5, 5};
+    reading = et110_it111_jt112_reading_t{5, 5, 5};
     config = 0;
     adc_config = 0xFB68U;
     shunt_cal = 0x1000U;

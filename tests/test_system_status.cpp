@@ -1,19 +1,21 @@
 #include "system_status.h"
+extern "C" {
 #include "unity.h"
+}
 
 static sample_t sample;
 static system_status_t status;
 
-void setUp(void)
+extern "C" void setUp(void)
 {
-    sample = (sample_t){
+    sample = sample_t{
         .uptime_ms = 61000,
         .has_utc = true, .utc_age_s = 42,
         .has_tt101 = true, .has_tt102_pt103_mt104 = true, .has_vt105_st106 = true,
         .has_xt107 = true, .has_at109 = true, .has_et110_it111_jt112 = true,
     };
 }
-void tearDown(void) {}
+extern "C" void tearDown(void) {}
 
 static void expect(const char *state, const char *problems, bool logged)
 {
@@ -67,7 +69,7 @@ static void test_the_clock_must_be_set_and_recent(void)
 
 static void test_everything_wrong_at_once_fits(void)
 {
-    sample = (sample_t){0};
+    sample = sample_t{};
     status = system_status(&sample, false, NETWORK_NONE);
     TEST_ASSERT_EQUAL_STRING("\"TT-101\",\"TT-102\",\"PT-103\",\"MT-104\",\"VT-105\",\"ST-106\",\"XT-107\",\"UR-108\","
                              "\"AT-109\",\"ET-110\",\"IT-111\",\"JT-112\",\"clock\"",

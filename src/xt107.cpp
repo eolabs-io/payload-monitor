@@ -50,7 +50,7 @@ static bool measure(uint8_t polarity, vector3_t *result)
     {
         return false;
     }
-    *result = (vector3_t){counts(raw, 0), counts(raw, 1), counts(raw, 2)};
+    *result = vector3_t{counts(raw, 0), counts(raw, 1), counts(raw, 2)};
     return true;
 }
 
@@ -72,6 +72,6 @@ bool xt107_read(vector3_t *nanotesla)
     {
         return false;
     }
-    *nanotesla = (vector3_t){field(set.x, reset.x), field(set.y, reset.y), field(set.z, reset.z)};
+    *nanotesla = vector3_t{field(set.x, reset.x), field(set.y, reset.y), field(set.z, reset.z)};
     return true;
 }

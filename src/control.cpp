@@ -4,7 +4,7 @@
 
 control_t control_start(void)
 {
-    return (control_t){
+    return control_t{
         .sample_interval_s = SAMPLE_INTERVAL_S,
         .send_interval_s   = SEND_INTERVAL_S,
     };
@@ -102,7 +102,7 @@ static void handle(control_t *control, const cJSON *command)
         const bool done = carry_out(control, command);
 
         result  = &control->results[control->next_result];
-        *result = (command_result_t){.rejected = !done};
+        *result = command_result_t{.rejected = !done};
         (void)strcpy(result->id, id);
         control->next_result = (control->next_result + 1U) % COMMANDS_REMEMBERED;
     }

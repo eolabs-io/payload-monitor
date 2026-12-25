@@ -1,11 +1,13 @@
 #include "sample.h"
+extern "C" {
 #include "unity.h"
+}
 
 #include <stdio.h>
 #include <string.h>
 
-void setUp(void) {}
-void tearDown(void) {}
+extern "C" void setUp(void) {}
+extern "C" void tearDown(void) {}
 
 static const sample_t full = {
     .uptime_ms = 61000,

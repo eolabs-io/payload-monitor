@@ -1,5 +1,7 @@
 #include "ntp.h"
+extern "C" {
 #include "unity.h"
+}
 
 #include <string.h>
 
@@ -29,7 +31,7 @@ static void server_times(uint32_t seconds1, uint32_t fraction1, uint32_t seconds
     put32(44, fraction2);
 }
 
-void setUp(void)
+extern "C" void setUp(void)
 {
     memset(reply, 0, sizeof reply);
     memset(&clock, 0, sizeof clock);
@@ -39,7 +41,7 @@ void setUp(void)
     put32(28, 0x89ABCDEFU);
     server_times(NTP_SECONDS, 0, NTP_SECONDS, 0);
 }
-void tearDown(void) {}
+extern "C" void tearDown(void) {}
 
 static bool sync_between(int64_t sent_ms, int64_t received_ms)
 {

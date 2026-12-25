@@ -2,10 +2,16 @@
 
 Firmware for the NXP FRDM-RW612. See `README.md` for layout and build steps.
 
+## Language
+
+Our code must be C++ (C++20, no exceptions, no RTTI). NXP's SDK and the files
+copied into `frdmrw612/` stay C. `fault.h` is included by both. NXP headers that
+do not say they are C go through `nxp_network.h` or `extern "C"`.
+
 ## Scope of ub-mode
 
-- **Applies to** code we write here: `main.c`, `fault.c`, `platform.c`, `network.c`,
-  `network_time.c`, `wired_port.c`, `config/`, `src/`, `tests/`, the scripts, and any modules we add.
+- **Applies to** code we write here: `main.cpp`, `fault.cpp`, `platform.cpp`, `network.cpp`,
+  `network_time.cpp`, `wired_port.cpp`, `config/`, `src/`, `tests/`, the scripts, and any modules we add.
 - **SDK is read-only.** Never edit, refactor or run the ub-mode tools on
   `../mcuxsdk-26.12`. It is NXP's code, pinned to v26.12.00. Work around SDK bugs
   in this repo so the SDK can still be upgraded cleanly.
@@ -14,10 +20,10 @@ Firmware for the NXP FRDM-RW612. See `README.md` for layout and build steps.
   crapper, dryer and mutator checks. MCUXpresso Config Tools can overwrite
   generated files such as `pin_mux.c`.
 
-- **crapper, dryer and mutator do not support C.** Use them on `server/*.py`, in a
+- **crapper, dryer and mutator do not support C++.** Use them on `server/*.py`, in a
   copy, because mutator edits files in place. Give it
   `--test-command "python3 -B -m unittest test_server"`; running the test file
-  directly tests the unchanged server. For C, use the coverage report from
+  directly tests the unchanged server. For C++, use the coverage report from
   `./test.sh` and hand-made mutations of `src/` instead.
 
 Keep logic in `src/` free of NXP headers so it can be unit tested on a Mac.

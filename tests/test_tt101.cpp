@@ -1,15 +1,17 @@
 #include "fake_platform.h"
 #include "tt101.h"
+extern "C" {
 #include "unity.h"
+}
 
 #define ADDRESS 0x48U
 
-void setUp(void)
+extern "C" void setUp(void)
 {
     fake_reset();
     fake_device(ADDRESS)->connected = true;
 }
-void tearDown(void) {}
+extern "C" void tearDown(void) {}
 
 static void assert_reading(int32_t expected, uint8_t high, uint8_t low)
 {

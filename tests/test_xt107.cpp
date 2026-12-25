@@ -1,6 +1,8 @@
 #include "fake_platform.h"
 #include "xt107.h"
+extern "C" {
 #include "unity.h"
+}
 
 #include <string.h>
 
@@ -43,7 +45,7 @@ static void react(uint8_t reg, const uint8_t *data, size_t size)
     }
 }
 
-void setUp(void)
+extern "C" void setUp(void)
 {
     fake_reset();
     fake_device(ADDRESS)->connected = true;
@@ -55,9 +57,9 @@ void setUp(void)
     offset = 0;
     polarity = 0;
     finishes = true;
-    nanotesla = (vector3_t){5, 5, 5};
+    nanotesla = vector3_t{5, 5, 5};
 }
-void tearDown(void) {}
+extern "C" void tearDown(void) {}
 
 static void test_converts_each_axis(void)
 {

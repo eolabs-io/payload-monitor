@@ -47,7 +47,7 @@ static bool start(void)
 /* Scale three raw counts by numerator / denominator. */
 static vector3_t scale(const uint8_t raw[6], int32_t numerator, int32_t denominator)
 {
-    return (vector3_t){
+    return vector3_t{
         .x = (little_i16(&raw[0]) * numerator) / denominator,
         .y = (little_i16(&raw[2]) * numerator) / denominator,
         .z = (little_i16(&raw[4]) * numerator) / denominator,

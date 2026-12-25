@@ -1,6 +1,8 @@
 #include "fake_platform.h"
 #include "vt105_st106.h"
+extern "C" {
 #include "unity.h"
+}
 
 #include <string.h>
 
@@ -9,7 +11,7 @@
 static vt105_st106_t sensor;
 static vt105_st106_reading_t reading;
 
-void setUp(void)
+extern "C" void setUp(void)
 {
     /* Little-endian: gyro x y z, then acceleration x y z. */
     static const uint8_t raw[12] = {0x02, 0x00, 0xFE, 0xFF, 0x00, 0x80, 0x05, 0x20, 0xFB, 0xDF, 0xFF, 0x7F};
@@ -18,10 +20,10 @@ void setUp(void)
     fake_device(ADDRESS)->connected = true;
     fake_device(ADDRESS)->regs[0x0F] = 0x6B;
     memcpy(&fake_device(ADDRESS)->regs[0x22], raw, sizeof raw);
-    sensor = (vt105_st106_t){0};
-    reading = (vt105_st106_reading_t){{7, 7, 7}, {7, 7, 7}};
+    sensor = vt105_st106_t{};
+    reading = vt105_st106_reading_t{{7, 7, 7}, {7, 7, 7}};
 }
-void tearDown(void) {}
+extern "C" void tearDown(void) {}
 
 static void test_converts_motion(void)
 {

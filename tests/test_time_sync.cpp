@@ -1,14 +1,16 @@
 #include "fake_platform.h"
 #include "time_sync.h"
+extern "C" {
 #include "unity.h"
+}
 
 #define ALWAYS 1000
 
-void setUp(void)
+extern "C" void setUp(void)
 {
-    fake_network = (fake_network_t){.wired_connected = true, .wifi_available = true};
+    fake_network = fake_network_t{.wired_connected = true, .wifi_available = true};
 }
-void tearDown(void) {}
+extern "C" void tearDown(void) {}
 
 static void test_uses_only_the_wired_port_when_it_works(void)
 {
@@ -70,7 +72,7 @@ static void test_joins_wifi_afresh_after_it_stops_working(void)
 
 static void test_reports_having_neither(void)
 {
-    fake_network = (fake_network_t){0};
+    fake_network = fake_network_t{};
     TEST_ASSERT_EQUAL_INT32(TIME_NOT_SYNCED, time_sync());
     TEST_ASSERT_EQUAL_INT32(0, fake_network.asked[FAKE_NOWHERE]);
 }

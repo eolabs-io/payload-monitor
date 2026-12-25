@@ -30,7 +30,7 @@ static void append_utc_cells(sample_text_t *out, const sample_t *sample)
 
 sample_text_t sample_to_csv(const sample_t *sample)
 {
-    sample_text_t out = {{0}};
+    sample_text_t out = {};
 
     append(&out, "%lu", (unsigned long)(uint32_t)sample->uptime_ms);
     append_utc_cells(&out, sample);
@@ -86,7 +86,7 @@ sample_text_t sample_to_report(const sample_t *sample)
     const tt102_pt103_mt104_reading_t *air = &sample->tt102_pt103_mt104;
     const bool has_air                     = sample->has_tt102_pt103_mt104;
     const bool has_motion                  = sample->has_vt105_st106;
-    sample_text_t out                      = {{0}};
+    sample_text_t out                      = {};
 
     report_time(&out, sample);
     report(&out, "TT-101", sample->has_tt101, format_decimal(sample->tt101_millicelsius, 3U, 1U), " degC");

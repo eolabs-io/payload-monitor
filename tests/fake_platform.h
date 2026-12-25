@@ -21,7 +21,7 @@ void fake_fail_transfer(unsigned n);
 unsigned fake_transfer_count(void);
 uint32_t fake_elapsed_ms(void);
 
-/* The network, for time_sync. Clear it with fake_network = (fake_network_t){0}. */
+/* The network, for time_sync. Clear it with fake_network = fake_network_t{}. */
 typedef enum
 {
     FAKE_NOWHERE,

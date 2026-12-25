@@ -1,5 +1,7 @@
 #include "network_time.h"
 
+#include "nxp_network.h"
+
 #include "FreeRTOS.h"
 #include "board_network.h"
 #include "lwip/netdb.h"

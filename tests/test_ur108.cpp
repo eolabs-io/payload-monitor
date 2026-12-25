@@ -1,6 +1,8 @@
 #include "fake_platform.h"
 #include "ur108.h"
+extern "C" {
 #include "unity.h"
+}
 
 #include <string.h>
 
@@ -33,19 +35,19 @@ static void react(uint8_t reg, const uint8_t *data, size_t size)
     }
 }
 
-void setUp(void)
+extern "C" void setUp(void)
 {
     fake_reset();
     fake_device(ADDRESS)->connected = true;
     fake_device(ADDRESS)->regs[0x01] = 0x01; /* card ready */
     fake_device(ADDRESS)->on_write = react;
-    logger = (ur108_t){0};
+    logger = ur108_t{};
     file_name[0] = '\0';
     contents[0] = '\0';
     synced = 0;
     can_open = true;
 }
-void tearDown(void) {}
+extern "C" void tearDown(void) {}
 
 static void test_writes_the_header_once_then_each_line(void)
 {
@@ -70,7 +72,7 @@ static void test_splits_long_lines(void)
 
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++)
     {
-        char line[64] = {0};
+        char line[64] = {};
         setUp();
         memcpy(line, text, sizes[i]);
         TEST_ASSERT_TRUE(ur108_append(&logger, "", line));

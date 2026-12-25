@@ -1,6 +1,8 @@
 /* The board's side of src/network.h: the wired port and Wi-Fi. */
 #include "network.h"
 
+#include "nxp_network.h"
+
 #include "FreeRTOS.h"
 #include "board_network.h"
 #include "lwip/dhcp.h"
@@ -10,10 +12,9 @@
 #include "task.h"
 #include "wifi_settings.h"
 #include "wired_port.h"
-#include "wm_net.h"
-#include "wpl.h"
 
-#define WIFI_LABEL "starfall"
+/* Not const only because NXP's functions do not promise to leave it alone. */
+static char wifi_label[] = "starfall";
 #define WIFI_ADDRESS_MS 10000U
 #define POLL_MS         500U
 
@@ -159,7 +160,7 @@ static wifi_state_t start_wifi(void)
     }
     wifi_status = "starting";
     if ((WPL_Init() != WPLRET_SUCCESS) || (WPL_Start(on_wifi_change) != WPLRET_SUCCESS) ||
-        (WPL_AddNetwork(WIFI_SSID, WIFI_PASSWORD, WIFI_LABEL) != WPLRET_SUCCESS))
+        (WPL_AddNetwork(WIFI_SSID, WIFI_PASSWORD, wifi_label) != WPLRET_SUCCESS))
     {
         wifi_status = "did not start, check the name and password";
         return WIFI_UNUSABLE;
@@ -181,7 +182,7 @@ static wifi_state_t join_wifi(void)
 {
     wifi_status = "joining";
     wifi.port   = net_get_sta_interface();
-    if ((WPL_Join(WIFI_LABEL) != WPLRET_SUCCESS) || !wait_for_wifi_address())
+    if ((WPL_Join(wifi_label) != WPLRET_SUCCESS) || !wait_for_wifi_address())
     {
         (void)WPL_Leave();
         wifi_status = "cannot join, will retry";

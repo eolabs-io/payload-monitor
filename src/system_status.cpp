@@ -9,7 +9,7 @@ static const char *const names[SYSTEM_PROBLEM_COUNT] = {SYSTEM_PROBLEMS(PROBLEM_
 
 system_status_t system_status(const sample_t *sample, bool logged, network_link_t network)
 {
-    return (system_status_t){
+    return system_status_t{
         .problems    = {SYSTEM_PROBLEMS(PROBLEM_PRESENT)},
         .network     = network,
         .uptime_s    = (uint32_t)(sample->uptime_ms / 1000),
@@ -25,7 +25,7 @@ const char *system_state_name(const system_status_t *status)
 
 problems_text_t system_problems(const system_status_t *status, const char *quote, const char *separator)
 {
-    problems_text_t out = {{0}};
+    problems_text_t out = {};
 
     for (unsigned i = 0; i < SYSTEM_PROBLEM_COUNT; i++)
     {
@@ -40,7 +40,7 @@ problems_text_t system_problems(const system_status_t *status, const char *quote
 
 const char *network_link_name(network_link_t network)
 {
-    static const char *const links[] = {[NETWORK_NONE] = "none", [NETWORK_WIRED] = "wired", [NETWORK_WIFI] = "wifi"};
+    static const char *const links[] = {"none", "wired", "wifi"};
 
     return links[network];
 }

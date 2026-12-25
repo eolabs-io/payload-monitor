@@ -1,10 +1,12 @@
 #include "sample_queue.h"
+extern "C" {
 #include "unity.h"
+}
 
 static sample_queue_t queue;
 
-void setUp(void) { queue.oldest = 0; queue.count = 0; queue.lost = 0; }
-void tearDown(void) {}
+extern "C" void setUp(void) { queue.oldest = 0; queue.count = 0; queue.lost = 0; }
+extern "C" void tearDown(void) {}
 
 /* Push readings whose uptime equals their sequence number. */
 static void push(uint32_t first, uint32_t count)

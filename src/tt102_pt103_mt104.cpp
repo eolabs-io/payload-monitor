@@ -33,7 +33,7 @@ static int16_t signed12(uint8_t high, uint8_t low)
 
 static tt102_pt103_mt104_calibration_t parse_calibration(const uint8_t low[26], const uint8_t high[7])
 {
-    return (tt102_pt103_mt104_calibration_t){
+    return tt102_pt103_mt104_calibration_t{
         .t1 = little_u16(&low[0]),
         .t2 = little_i16(&low[2]),
         .t3 = little_i16(&low[4]),
@@ -47,8 +47,8 @@ static tt102_pt103_mt104_calibration_t parse_calibration(const uint8_t low[26], 
         .p8 = little_i16(&low[20]),
         .p9 = little_i16(&low[22]),
         .h1 = low[25],
-        .h2 = little_i16(&high[0]),
         .h3 = high[2],
+        .h2 = little_i16(&high[0]),
         .h4 = signed12(high[3], high[4] & 0x0FU),
         .h5 = signed12(high[5], high[4] >> 4),
         .h6 = (int8_t)(signed16((uint16_t)((uint32_t)high[6] << 8)) / 256),
@@ -57,9 +57,9 @@ static tt102_pt103_mt104_calibration_t parse_calibration(const uint8_t low[26], 
 
 static raw_t parse_raw(const uint8_t data[8])
 {
-    return (raw_t){
-        .pressure    = ((int32_t)data[0] << 12) | ((int32_t)data[1] << 4) | (data[2] >> 4),
+    return raw_t{
         .temperature = ((int32_t)data[3] << 12) | ((int32_t)data[4] << 4) | (data[5] >> 4),
+        .pressure    = ((int32_t)data[0] << 12) | ((int32_t)data[1] << 4) | (data[2] >> 4),
         .humidity    = ((int32_t)data[6] << 8) | data[7],
     };
 }

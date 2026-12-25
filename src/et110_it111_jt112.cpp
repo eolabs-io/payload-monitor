@@ -113,7 +113,7 @@ static int64_t signed_growth(uint64_t from, uint64_t to)
 
 static bool measure(et110_it111_jt112_t *sensor, et110_it111_jt112_reading_t *reading)
 {
-    et110_it111_jt112_t now = {0};
+    et110_it111_jt112_t now = {};
     uint64_t voltage;
     int64_t elapsed_ms;
 
@@ -122,7 +122,7 @@ static bool measure(et110_it111_jt112_t *sensor, et110_it111_jt112_reading_t *re
         return false;
     }
     elapsed_ms = now.read_ms - sensor->read_ms;
-    *reading   = (et110_it111_jt112_reading_t){
+    *reading   = et110_it111_jt112_reading_t{
         /* 20 bits of 195.3125 uV, which is 25/128 mV, above 4 unused bits. */
         .et110_millivolts = (int32_t)((((voltage >> 4) * 25U) + 64U) / 128U),
         .it111_microamps  = (int32_t)(signed_growth(sensor->charge, now.charge) * UC_PER_COUNT * 1000 / elapsed_ms),
