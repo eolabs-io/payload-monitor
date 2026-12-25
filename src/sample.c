@@ -94,5 +94,7 @@ sample_text_t sample_to_report(const sample_t *sample)
     report_vector(&out, "VT-105", has_motion, sample->vt105_st106.vt105_mm_per_s2, 2U, " m/s2");
     report_vector(&out, "ST-106", has_motion, sample->vt105_st106.st106_mdps, 1U, " deg/s");
     report_vector(&out, "XT-107", sample->has_xt107, sample->xt107_nanotesla, 1U, " uT");
+    report(&out, "AT-109", sample->has_at109, format_decimal(sample->at109.centicounts[AT109_CLEAR], 2U, 1U),
+           " counts (clear)");
     return out;
 }

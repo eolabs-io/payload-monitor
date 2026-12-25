@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "at109.h"
 #include "tt102_pt103_mt104.h"
 #include "vt105_st106.h"
 #include "vector3.h"
@@ -23,6 +24,8 @@ typedef struct
     vt105_st106_reading_t vt105_st106;
     bool has_xt107;
     vector3_t xt107_nanotesla;
+    bool has_at109;
+    at109_reading_t at109;
 } sample_t;
 
 /* Every reading we record: name, whether it is present, value, and how many of
@@ -40,7 +43,20 @@ typedef struct
     X("ST-106Z_deg/s", has_vt105_st106, vt105_st106.st106_mdps.z, 3U)                       \
     X("XT-107X_uT", has_xt107, xt107_nanotesla.x, 3U)                                       \
     X("XT-107Y_uT", has_xt107, xt107_nanotesla.y, 3U)                                       \
-    X("XT-107Z_uT", has_xt107, xt107_nanotesla.z, 3U)
+    X("XT-107Z_uT", has_xt107, xt107_nanotesla.z, 3U)                                       \
+    X("AT-109_407nm_counts", has_at109, at109.centicounts[0], 2U)                           \
+    X("AT-109_424nm_counts", has_at109, at109.centicounts[1], 2U)                           \
+    X("AT-109_450nm_counts", has_at109, at109.centicounts[2], 2U)                           \
+    X("AT-109_473nm_counts", has_at109, at109.centicounts[3], 2U)                           \
+    X("AT-109_516nm_counts", has_at109, at109.centicounts[4], 2U)                           \
+    X("AT-109_546nm_counts", has_at109, at109.centicounts[5], 2U)                           \
+    X("AT-109_560nm_counts", has_at109, at109.centicounts[6], 2U)                           \
+    X("AT-109_596nm_counts", has_at109, at109.centicounts[7], 2U)                           \
+    X("AT-109_636nm_counts", has_at109, at109.centicounts[8], 2U)                           \
+    X("AT-109_687nm_counts", has_at109, at109.centicounts[9], 2U)                           \
+    X("AT-109_748nm_counts", has_at109, at109.centicounts[10], 2U)                          \
+    X("AT-109_855nm_counts", has_at109, at109.centicounts[11], 2U)                          \
+    X("AT-109_clear_counts", has_at109, at109.centicounts[12], 2U)
 
 /* 1 bar is 100000 Pa. */
 #define PASCALS_AS_BAR 5U
@@ -48,7 +64,7 @@ typedef struct
 #define SAMPLE_CSV_NAME(name, present, value, places) "," name
 #define SAMPLE_CSV_HEADER "uptime_ms,utc_ms,utc_age_s" SAMPLE_READINGS(SAMPLE_CSV_NAME) "\r\n"
 
-#define SAMPLE_TEXT_SIZE 384U
+#define SAMPLE_TEXT_SIZE 512U
 
 typedef struct
 {

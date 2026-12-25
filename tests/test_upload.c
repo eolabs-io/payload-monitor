@@ -13,6 +13,7 @@ static const sample_t full = {
     .has_tt102_pt103_mt104 = true, .tt102_pt103_mt104 = {-1250, 100653, 54997},
     .has_vt105_st106 = true, .vt105_st106 = {{118, -49, 9806}, {100, -200, 50}},
     .has_xt107 = true, .xt107_nanotesla = {20006, -10012, 43},
+    .has_at109 = true, .at109 = {{101, 202, 303, 404, 505, 606, 707, 808, 909, 1010, 1111, 1212, 980640}},
 };
 static sample_queue_t queue;
 static control_t control;
@@ -51,7 +52,8 @@ static void test_a_request_has_every_reading(void)
         "\"TT-101_degC\":23.437,\"TT-102_degC\":-1.250,\"PT-103_bar\":1.00653,\"MT-104_%RH\":54.997,"
         "\"VT-105X_m/s2\":0.118,\"VT-105Y_m/s2\":-0.049,\"VT-105Z_m/s2\":9.806,"
         "\"ST-106X_deg/s\":0.100,\"ST-106Y_deg/s\":-0.200,\"ST-106Z_deg/s\":0.050,"
-        "\"XT-107X_uT\":20.006,\"XT-107Y_uT\":-10.012,\"XT-107Z_uT\":0.043}],\"done\":[],\"rejected\":[]}",
+        "\"XT-107X_uT\":20.006,\"XT-107Y_uT\":-10.012,\"XT-107Z_uT\":0.043,"
+        "\"AT-109_407nm_counts\":1.01,\"AT-109_424nm_counts\":2.02,\"AT-109_450nm_counts\":3.03,\"AT-109_473nm_counts\":4.04,\"AT-109_516nm_counts\":5.05,\"AT-109_546nm_counts\":6.06,\"AT-109_560nm_counts\":7.07,\"AT-109_596nm_counts\":8.08,\"AT-109_636nm_counts\":9.09,\"AT-109_687nm_counts\":10.10,\"AT-109_748nm_counts\":11.11,\"AT-109_855nm_counts\":12.12,\"AT-109_clear_counts\":9806.40}],\"done\":[],\"rejected\":[]}",
         upload.json);
     TEST_ASSERT_EQUAL_INT32(1, upload.count);
 }
@@ -63,7 +65,7 @@ static void test_missing_readings_are_null(void)
     push(&empty, 1);
     TEST_ASSERT_TRUE(build());
     TEST_ASSERT_TRUE(strstr(upload.json, "\"TT-101_degC\":null,") != NULL);
-    TEST_ASSERT_TRUE(strstr(upload.json, "\"XT-107Z_uT\":null}") != NULL);
+    TEST_ASSERT_TRUE(strstr(upload.json, "\"AT-109_clear_counts\":null}") != NULL);
 }
 
 static void test_readings_from_before_the_first_sync_get_their_time(void)
@@ -175,16 +177,21 @@ static void test_deeply_nested_replies_are_refused(void)
 static void test_the_largest_request_fits(void)
 {
     const vector3_t widest = {INT32_MIN, INT32_MIN, INT32_MIN};
-    const sample_t sample = {
+    sample_t sample = {
         .has_utc = true, .utc_ms = 4294967295999LL,
         .has_tt101 = true, .tt101_millicelsius = INT32_MIN,
         .has_tt102_pt103_mt104 = true, .tt102_pt103_mt104 = {INT32_MIN, INT32_MIN, INT32_MIN},
         .has_vt105_st106 = true, .vt105_st106 = {widest, widest},
         .has_xt107 = true, .xt107_nanotesla = widest,
+        .has_at109 = true,
     };
     const device_id_t longest = {"ABCDEFGHIJKLMNOP", "ffffffff"};
     char command[80];
 
+    for (unsigned band = 0; band < AT109_BANDS; band++)
+    {
+        sample.at109.centicounts[band] = INT32_MIN;
+    }
     queue.oldest = UINT32_MAX - UPLOAD_BATCH_MAX;
     push(&sample, UPLOAD_BATCH_MAX);
     for (unsigned i = 0; i < COMMANDS_REMEMBERED; i++)

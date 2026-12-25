@@ -8,7 +8,7 @@
 /* The messages exchanged with the server; docs/api.md describes them. */
 
 #define UPLOAD_BATCH_MAX    20U
-#define UPLOAD_REQUEST_SIZE 12288U
+#define UPLOAD_REQUEST_SIZE 24576U
 
 typedef struct
 {

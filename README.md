@@ -15,6 +15,7 @@ All share one I2C bus: FLEXCOMM2, SDA on GPIO_16, SCL on GPIO_17, 3.3 V.
 | `VT-105`, `ST-106` | ISM330DHCX, SparkFun SEN-19895 | acceleration, rotation | `0x6B` |
 | `XT-107` | MMC5983MA, SparkFun SEN-19895 | magnetic field | `0x30` |
 | `UR-108` | Qwiic OpenLog, SparkFun DEV-15164 | (logs to microSD) | `0x2A` |
+| `AT-109` | TCS3448, Adafruit 6525 | light in 12 colour bands and clear | `0x59` |
 
 [TAGS.md](TAGS.md) is the legend: what the tags mean, their units, and the wiring.
 

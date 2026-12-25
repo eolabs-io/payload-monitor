@@ -22,6 +22,7 @@ mcux_add_source(
             network_time.c
             platform.c
             wired_port.c
+            src/at109.c
             src/control.c
             src/format.c
             src/ntp.c

@@ -3,7 +3,7 @@
 
 #include "sample.h"
 
-/* About 17 minutes at one reading a second. */
+/* About 17 minutes at one reading a second, in 152 KB of memory. */
 #define SAMPLE_QUEUE_CAPACITY 1000U
 
 /* Readings waiting to be sent, oldest first. Each has a sequence number that
