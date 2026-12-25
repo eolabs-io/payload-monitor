@@ -126,8 +126,8 @@ Code in `core/` never includes anything from `hal/` or `tasks/`. Our C++ headers
 end in `.hpp`; `.h` means C can read it too.
 
 NXP's drivers, FreeRTOS and network software are not here: they stay in the SDK,
-next to this folder. The SDK needs `CMakeLists.txt`, `Kconfig`, `prj.conf` (which
-of its parts to use) and `example.yml` to be at the top.
+next to this folder. The SDK needs `CMakeLists.txt`, `Kconfig` and `prj.conf` (which of its parts to
+use) to be at the top.
 
 ## Build
 
