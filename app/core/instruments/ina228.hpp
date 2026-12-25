@@ -1,5 +1,5 @@
-#ifndef ET110_IT111_JT112_HPP
-#define ET110_IT111_JT112_HPP
+#ifndef INA228_HPP
+#define INA228_HPP
 
 #include <cstdint>
 #include <optional>
@@ -8,19 +8,19 @@
 #include "core/interfaces/sensor.hpp"
 #include "core/interfaces/timer.hpp"
 
-/* ET-110 voltage, IT-111 current and JT-112 power of the RW612 chip: the INA228
- * on Adafruit 5832, wired across JP9. Measures up to 2.6 A. The chip adds up
+/* The INA228 on Adafruit 5832, wired across JP9: ET-110 voltage, IT-111 current
+ * and JT-112 power of the RW612 chip. Measures up to 2.6 A. The chip adds up
  * charge and energy all the time, so short bursts between readings count. */
-class Et110It111Jt112 final : public Sensor
+class Ina228 final : public Sensor
 {
 public:
-    constexpr Et110It111Jt112(I2cBus &bus, Timer &timer) : chip_(bus, 0x40), timer_(timer) {}
+    constexpr Ina228(I2cBus &bus, Timer &timer) : chip_(bus, 0x40), timer_(timer) {}
 
     struct Reading
     {
-        int32_t et110_millivolts; /* now */
-        int32_t it111_microamps;  /* average since the last reading */
-        int32_t jt112_microwatts; /* average since the last reading */
+        int32_t millivolts; /* now */
+        int32_t microamps;  /* average since the last reading */
+        int32_t microwatts; /* average since the last reading */
     };
 
     /* Starts the sensor if needed, which takes 0.1 s; that reading covers only

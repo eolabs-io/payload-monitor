@@ -1,4 +1,4 @@
-#include "core/instruments/et110_it111_jt112.hpp"
+#include "core/instruments/ina228.hpp"
 #include "core/sampling/sample.hpp"
 #include "support/fake_hardware.hpp"
 #include "support/take.hpp"
@@ -19,8 +19,8 @@ static double charge, energy; /* coulombs and joules */
 static uint32_t counted_ms;
 static FakeI2cBus bus;
 static FakeTimer timer;
-static std::optional<Et110It111Jt112> sensor;
-static Et110It111Jt112::Reading reading;
+static std::optional<Ina228> sensor;
+static Ina228::Reading reading;
 
 static void pass_time(void)
 {
@@ -106,7 +106,7 @@ extern "C" void setUp(void)
     energy = 41.0;
     counted_ms = 0;
     sensor.emplace(bus, timer);
-    reading = Et110It111Jt112::Reading{5, 5, 5};
+    reading = Ina228::Reading{5, 5, 5};
 }
 extern "C" void tearDown(void) {}
 
@@ -118,9 +118,9 @@ static void expect_near(int32_t expected, int32_t actual, int32_t tolerance)
 static void expect_reading(int32_t millivolts, int32_t microamps, int32_t microwatts)
 {
     TEST_ASSERT_TRUE(take(*sensor, reading));
-    TEST_ASSERT_EQUAL_INT32(millivolts, reading.et110_millivolts);
-    expect_near(microamps, reading.it111_microamps, 60 + (((microamps < 0) ? -microamps : microamps) / 1000));
-    expect_near(microwatts, reading.jt112_microwatts, 3000);
+    TEST_ASSERT_EQUAL_INT32(millivolts, reading.millivolts);
+    expect_near(microamps, reading.microamps, 60 + (((microamps < 0) ? -microamps : microamps) / 1000));
+    expect_near(microwatts, reading.microwatts, 3000);
 }
 
 static void test_the_first_reading_is_already_right(void)
@@ -151,8 +151,8 @@ static void test_the_smallest_current_shows(void)
     expect_reading(3300, 0, 0);
     run(0.001, 10000);
     TEST_ASSERT_TRUE(take(*sensor, reading));
-    expect_near(1000, reading.it111_microamps, 2);
-    expect_near(3300, reading.jt112_microwatts, 30);
+    expect_near(1000, reading.microamps, 2);
+    expect_near(3300, reading.microwatts, 30);
 }
 
 static void test_swapped_wires_show_as_negative_current(void)
@@ -178,25 +178,25 @@ static void test_converts_voltage(void)
     volts = 5.0125;
     amps = 0;
     TEST_ASSERT_TRUE(take(*sensor, reading));
-    expect_near(5012, reading.et110_millivolts, 1);
+    expect_near(5012, reading.millivolts, 1);
     volts = 0;
     timer.wait_ms(1000);
     TEST_ASSERT_TRUE(take(*sensor, reading));
-    TEST_ASSERT_EQUAL_INT32(0, reading.et110_millivolts);
+    TEST_ASSERT_EQUAL_INT32(0, reading.millivolts);
 }
 
 static void expect_no_reading(void)
 {
     TEST_ASSERT_FALSE(take(*sensor, reading));
-    TEST_ASSERT_EQUAL_INT32(5, reading.et110_millivolts);
-    TEST_ASSERT_EQUAL_INT32(5, reading.it111_microamps);
-    TEST_ASSERT_EQUAL_INT32(5, reading.jt112_microwatts);
+    TEST_ASSERT_EQUAL_INT32(5, reading.millivolts);
+    TEST_ASSERT_EQUAL_INT32(5, reading.microamps);
+    TEST_ASSERT_EQUAL_INT32(5, reading.microwatts);
 }
 
 static void test_starts_again_after_the_sensor_loses_power(void)
 {
     expect_reading(3300, 120000, 396000);
-    reading = Et110It111Jt112::Reading{5, 5, 5};
+    reading = Ina228::Reading{5, 5, 5};
     config = 0;
     adc_config = 0xFB68U;
     shunt_cal = 0x1000U;
@@ -238,11 +238,22 @@ static void test_recovers_from_a_failure_at_any_step(void)
     }
 }
 
-static void test_adds_its_reading_to_a_sample(void)
+static void test_gives_each_tag_its_own_value(void)
 {
     Sample sample;
     sensor->read_into(sample);
-    TEST_ASSERT_TRUE(sample.et110_it111_jt112.has_value());
+    TEST_ASSERT_TRUE(sample.et110_millivolts && sample.it111_microamps && sample.jt112_microwatts);
+    TEST_ASSERT_EQUAL_INT32(3300, *sample.et110_millivolts);
+    expect_near(120000, *sample.it111_microamps, 180);
+    expect_near(396000, *sample.jt112_microwatts, 3000);
+}
+
+static void test_leaves_its_tags_empty_without_a_reading(void)
+{
+    Sample sample;
+    bus.device(ADDRESS).connected = false;
+    sensor->read_into(sample);
+    TEST_ASSERT_FALSE(sample.et110_millivolts || sample.it111_microamps || sample.jt112_microwatts);
 }
 
 int main(void)
@@ -259,6 +270,7 @@ int main(void)
     RUN_EXAMPLE(test_rejects_a_different_chip, __LINE__);
     RUN_EXAMPLE(test_accepts_later_versions_of_the_chip, __LINE__);
     RUN_EXAMPLE(test_recovers_from_a_failure_at_any_step, __LINE__);
-    RUN_EXAMPLE(test_adds_its_reading_to_a_sample, __LINE__);
+    RUN_EXAMPLE(test_gives_each_tag_its_own_value, __LINE__);
+    RUN_EXAMPLE(test_leaves_its_tags_empty_without_a_reading, __LINE__);
     return UnityEnd();
 }

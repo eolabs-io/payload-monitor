@@ -41,9 +41,9 @@ constexpr std::array<Problem, SystemStatus::problem_count> all_problems = {{
     {"XT-107", missing<&Sample::xt107_nanotesla>},
     {"UR-108", not_logged},
     {"AT-109", missing<&Sample::at109>},
-    {"ET-110", missing<&Sample::et110_it111_jt112>},
-    {"IT-111", missing<&Sample::et110_it111_jt112>},
-    {"JT-112", missing<&Sample::et110_it111_jt112>},
+    {"ET-110", missing<&Sample::et110_millivolts>},
+    {"IT-111", missing<&Sample::it111_microamps>},
+    {"JT-112", missing<&Sample::jt112_microwatts>},
     {"clock", clock_wrong},
 }};
 } // namespace

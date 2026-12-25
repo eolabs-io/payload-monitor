@@ -8,7 +8,6 @@ constexpr unsigned pascals_as_bar = 5; /* 1 bar is 100000 Pa */
 
 using Air    = Tt102Pt103Mt104::Reading;
 using Motion = Vt105St106::Reading;
-using Power  = Et110It111Jt112::Reading;
 
 /* The value found by following Path into one sensor's reading, if there is one. */
 template <auto Sensor, auto... Path>
@@ -53,9 +52,9 @@ constexpr std::array<Sample::Column, 29> Sample::columns = {{
     {"AT-109_748nm_counts", 2, light<10>},
     {"AT-109_855nm_counts", 2, light<11>},
     {"AT-109_clear_counts", 2, light<At109::clear>},
-    {"ET-110_V", 3, get<&Sample::et110_it111_jt112, &Power::et110_millivolts>},
-    {"IT-111_A", 6, get<&Sample::et110_it111_jt112, &Power::it111_microamps>},
-    {"JT-112_W", 6, get<&Sample::et110_it111_jt112, &Power::jt112_microwatts>},
+    {"ET-110_V", 3, get<&Sample::et110_millivolts>},
+    {"IT-111_A", 6, get<&Sample::it111_microamps>},
+    {"JT-112_W", 6, get<&Sample::jt112_microwatts>},
 }};
 
 namespace
@@ -184,8 +183,8 @@ Sample::Lines Sample::report() const
     add_line(out, "ST-106", motion ? std::optional(motion->st106_mdps) : std::nullopt, 1, " deg/s");
     add_line(out, "XT-107", xt107_nanotesla, 1, " uT");
     add_line(out, "AT-109", light<At109::clear>(*this), 2, 1, " counts (clear)");
-    add_line(out, "ET-110", get<&Sample::et110_it111_jt112, &Power::et110_millivolts>(*this), 3, 3, " V");
-    add_line(out, "IT-111", get<&Sample::et110_it111_jt112, &Power::it111_microamps>(*this), 6, 4, " A");
-    add_line(out, "JT-112", get<&Sample::et110_it111_jt112, &Power::jt112_microwatts>(*this), 6, 3, " W");
+    add_line(out, "ET-110", et110_millivolts, 3, 3, " V");
+    add_line(out, "IT-111", it111_microamps, 6, 4, " A");
+    add_line(out, "JT-112", jt112_microwatts, 6, 3, " W");
     return out;
 }

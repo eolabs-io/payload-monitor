@@ -49,8 +49,9 @@ private:
             .vt105_st106 = Vt105St106::Reading{{118, -49, 9806}, {100, -200, wobble}},
             .at109 = At109::Reading{{50000, 61000, 72000, 80000, 95000, 99000, 105000, 110000, 98000, 90000, 60000,
                                      40000, 1500000 + (1000 * wobble)}},
-            .et110_it111_jt112 =
-                Et110It111Jt112::Reading{3301, 120000 + (1000 * wobble), 396120 + (3301 * wobble)},
+            .et110_millivolts = 3301,
+            .it111_microamps = 120000 + (1000 * wobble),
+            .jt112_microwatts = 396120 + (3301 * wobble),
             /* XT-107 is "unplugged". */
         };
         status_ = SystemStatus::after(sample, true, NetworkLink::wired);

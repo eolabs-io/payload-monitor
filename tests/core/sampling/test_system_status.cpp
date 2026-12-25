@@ -16,7 +16,9 @@ extern "C" void setUp(void)
         .vt105_st106 = Vt105St106::Reading{},
         .xt107_nanotesla = Vector3{},
         .at109 = At109::Reading{},
-        .et110_it111_jt112 = Et110It111Jt112::Reading{},
+        .et110_millivolts = 0,
+        .it111_microamps = 0,
+        .jt112_microwatts = 0,
     };
 }
 extern "C" void tearDown(void) {}
@@ -37,7 +39,7 @@ static void test_all_is_well(void)
     TEST_ASSERT_TRUE(status.network == NetworkLink::wired);
 }
 
-static void test_names_each_missing_device_by_its_tags(void)
+static void test_names_each_missing_reading_by_its_tag(void)
 {
     sample.tt101_millicelsius.reset();
     expect("degraded", "TT-101", true);
@@ -55,8 +57,14 @@ static void test_names_each_missing_device_by_its_tags(void)
     sample.at109.reset();
     expect("degraded", "AT-109", true);
     setUp();
-    sample.et110_it111_jt112.reset();
-    expect("degraded", "ET-110, IT-111, JT-112", true);
+    sample.et110_millivolts.reset();
+    expect("degraded", "ET-110", true);
+    setUp();
+    sample.it111_microamps.reset();
+    expect("degraded", "IT-111", true);
+    setUp();
+    sample.jt112_microwatts.reset();
+    expect("degraded", "JT-112", true);
 }
 
 static void test_the_clock_must_be_set_and_recent(void)
@@ -91,7 +99,7 @@ int main(void)
 {
     UnityBegin();
     RUN_EXAMPLE(test_all_is_well, __LINE__);
-    RUN_EXAMPLE(test_names_each_missing_device_by_its_tags, __LINE__);
+    RUN_EXAMPLE(test_names_each_missing_reading_by_its_tag, __LINE__);
     RUN_EXAMPLE(test_the_clock_must_be_set_and_recent, __LINE__);
     RUN_EXAMPLE(test_everything_wrong_at_once_fits, __LINE__);
     RUN_EXAMPLE(test_names_the_network, __LINE__);

@@ -6,7 +6,6 @@
 #include <optional>
 
 #include "core/instruments/at109.hpp"
-#include "core/instruments/et110_it111_jt112.hpp"
 #include "core/instruments/tt102_pt103_mt104.hpp"
 #include "core/instruments/vector3.hpp"
 #include "core/instruments/vt105_st106.hpp"
@@ -40,7 +39,9 @@ struct Sample
     std::optional<Vt105St106::Reading> vt105_st106;
     std::optional<Vector3> xt107_nanotesla;
     std::optional<At109::Reading> at109;
-    std::optional<Et110It111Jt112::Reading> et110_it111_jt112;
+    std::optional<int32_t> et110_millivolts;
+    std::optional<int32_t> it111_microamps;
+    std::optional<int32_t> jt112_microwatts;
 
     using Lines = Text<512>;
 

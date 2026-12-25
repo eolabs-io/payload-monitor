@@ -1,4 +1,4 @@
-#include "core/instruments/et110_it111_jt112.hpp"
+#include "core/instruments/ina228.hpp"
 
 #include "core/instruments/bytes.hpp"
 #include "core/sampling/sample.hpp"
@@ -52,19 +52,19 @@ int64_t signed_growth(uint64_t from, uint64_t to)
 } // namespace
 
 template <size_t Size>
-std::optional<uint64_t> Et110It111Jt112::read_number(uint8_t reg)
+std::optional<uint64_t> Ina228::read_number(uint8_t reg)
 {
     const auto raw = chip_.read<Size>(reg);
 
     return raw ? std::optional(big_number(*raw)) : std::nullopt;
 }
 
-bool Et110It111Jt112::write_number(uint8_t reg, uint16_t value)
+bool Ina228::write_number(uint8_t reg, uint16_t value)
 {
     return chip_.write(reg, std::array{static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value)});
 }
 
-bool Et110It111Jt112::is_the_right_chip()
+bool Ina228::is_the_right_chip()
 {
     if (read_number<2>(reg::maker) != maker_ti)
     {
@@ -74,7 +74,7 @@ bool Et110It111Jt112::is_the_right_chip()
     return part && ((*part >> 4) == part_ina228);
 }
 
-std::optional<Et110It111Jt112::Totals> Et110It111Jt112::read_totals()
+std::optional<Ina228::Totals> Ina228::read_totals()
 {
     const int64_t now_ms = timer_.uptime_ms();
     const auto energy    = read_number<5>(reg::energy);
@@ -91,7 +91,7 @@ std::optional<Et110It111Jt112::Totals> Et110It111Jt112::read_totals()
     return Totals{now_ms, *energy, *charge};
 }
 
-std::optional<Et110It111Jt112::Totals> Et110It111Jt112::start()
+std::optional<Ina228::Totals> Ina228::start()
 {
     if (!is_the_right_chip() || !write_number(reg::config, config_fine) ||
         !write_number(reg::calibration, calibration) || !write_number(reg::measure, measure_always))
@@ -108,12 +108,12 @@ std::optional<Et110It111Jt112::Totals> Et110It111Jt112::start()
 }
 
 /* It forgets its settings if it loses power, and its totals start again. */
-bool Et110It111Jt112::still_set_up()
+bool Ina228::still_set_up()
 {
     return read_number<2>(reg::measure) == measure_always;
 }
 
-std::optional<Et110It111Jt112::Reading> Et110It111Jt112::measure()
+std::optional<Ina228::Reading> Ina228::measure()
 {
     if (!still_set_up())
     {
@@ -136,13 +136,13 @@ std::optional<Et110It111Jt112::Reading> Et110It111Jt112::measure()
     last_ = now;
     return Reading{
         /* 20 bits of 195.3125 uV, which is 25/128 mV, above 4 unused bits. */
-        .et110_millivolts = static_cast<int32_t>((((*voltage >> 4) * 25) + 64) / 128),
-        .it111_microamps  = static_cast<int32_t>(charge_uc * 1000 / elapsed_ms),
-        .jt112_microwatts = static_cast<int32_t>(energy_uj * 1000 / elapsed_ms),
+        .millivolts = static_cast<int32_t>((((*voltage >> 4) * 25) + 64) / 128),
+        .microamps  = static_cast<int32_t>(charge_uc * 1000 / elapsed_ms),
+        .microwatts = static_cast<int32_t>(energy_uj * 1000 / elapsed_ms),
     };
 }
 
-std::optional<Et110It111Jt112::Reading> Et110It111Jt112::read()
+std::optional<Ina228::Reading> Ina228::read()
 {
     if (!last_)
     {
@@ -156,7 +156,12 @@ std::optional<Et110It111Jt112::Reading> Et110It111Jt112::read()
     return reading;
 }
 
-void Et110It111Jt112::read_into(Sample &sample)
+void Ina228::read_into(Sample &sample)
 {
-    sample.et110_it111_jt112 = read();
+    if (const auto reading = read())
+    {
+        sample.et110_millivolts = reading->millivolts;
+        sample.it111_microamps  = reading->microamps;
+        sample.jt112_microwatts = reading->microwatts;
+    }
 }

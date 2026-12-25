@@ -17,7 +17,9 @@ static const Sample full = {
     .vt105_st106 = Vt105St106::Reading{{118, -49, 9806}, {100, -200, 50}},
     .xt107_nanotesla = Vector3{20006, -10012, 43},
     .at109 = At109::Reading{{101, 202, 303, 404, 505, 606, 707, 808, 909, 1010, 1111, 1212, 980640}},
-    .et110_it111_jt112 = Et110It111Jt112::Reading{3301, 123456, 407528},
+    .et110_millivolts = 3301,
+    .it111_microamps = 123456,
+    .jt112_microwatts = 407528,
 };
 static SampleQueue queue;
 static Control control;
@@ -201,7 +203,9 @@ static void test_the_largest_request_fits(void)
         .vt105_st106 = Vt105St106::Reading{widest, widest},
         .xt107_nanotesla = widest,
         .at109 = At109::Reading{},
-        .et110_it111_jt112 = Et110It111Jt112::Reading{INT32_MIN, INT32_MIN, INT32_MIN},
+        .et110_millivolts = INT32_MIN,
+        .it111_microamps = INT32_MIN,
+        .jt112_microwatts = INT32_MIN,
     };
     const DeviceId longest = {"ABCDEFGHIJKLMNOP", "ffffffff"};
     char command[80];
