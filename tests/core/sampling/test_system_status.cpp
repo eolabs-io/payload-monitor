@@ -15,7 +15,8 @@ extern "C" void setUp(void)
         .tt102_millicelsius = 0,
         .pt103_pascals = 0,
         .mt104_millipercent = 0,
-        .vt105_st106 = Vt105St106::Reading{},
+        .vt105_mm_per_s2 = Vector3{},
+        .st106_mdps = Vector3{},
         .xt107_nanotesla = Vector3{},
         .at109 = At109::Reading{},
         .et110_millivolts = 0,
@@ -55,8 +56,11 @@ static void test_names_each_missing_reading_by_its_tag(void)
     sample.mt104_millipercent.reset();
     expect("degraded", "MT-104", true);
     setUp();
-    sample.vt105_st106.reset();
-    expect("degraded", "VT-105, ST-106", true);
+    sample.vt105_mm_per_s2.reset();
+    expect("degraded", "VT-105", true);
+    setUp();
+    sample.st106_mdps.reset();
+    expect("degraded", "ST-106", true);
     setUp();
     sample.xt107_nanotesla.reset();
     expect("degraded", "XT-107", true);

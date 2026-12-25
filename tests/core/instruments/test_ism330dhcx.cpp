@@ -1,4 +1,4 @@
-#include "core/instruments/vt105_st106.hpp"
+#include "core/instruments/ism330dhcx.hpp"
 #include "core/sampling/sample.hpp"
 #include "support/fake_hardware.hpp"
 #include "support/take.hpp"
@@ -14,8 +14,8 @@ extern "C" {
 
 static FakeI2cBus bus;
 static FakeTimer timer;
-static std::optional<Vt105St106> sensor;
-static Vt105St106::Reading reading;
+static std::optional<Ism330dhcx> sensor;
+static Ism330dhcx::Reading reading;
 
 extern "C" void setUp(void)
 {
@@ -28,19 +28,19 @@ extern "C" void setUp(void)
     bus.device(ADDRESS).regs[0x0F] = 0x6B;
     memcpy(&bus.device(ADDRESS).regs[0x22], raw, sizeof raw);
     sensor.emplace(bus, timer);
-    reading = Vt105St106::Reading{{7, 7, 7}, {7, 7, 7}};
+    reading = Ism330dhcx::Reading{{7, 7, 7}, {7, 7, 7}};
 }
 extern "C" void tearDown(void) {}
 
 static void test_converts_motion(void)
 {
     TEST_ASSERT_TRUE(take(*sensor, reading));
-    TEST_ASSERT_EQUAL_INT32(35, reading.st106_mdps.x);
-    TEST_ASSERT_EQUAL_INT32(-35, reading.st106_mdps.y);
-    TEST_ASSERT_EQUAL_INT32(-573440, reading.st106_mdps.z);
-    TEST_ASSERT_EQUAL_INT32(9806, reading.vt105_mm_per_s2.x);
-    TEST_ASSERT_EQUAL_INT32(-9806, reading.vt105_mm_per_s2.y);
-    TEST_ASSERT_EQUAL_INT32(39202, reading.vt105_mm_per_s2.z);
+    TEST_ASSERT_EQUAL_INT32(35, reading.rotation_mdps.x);
+    TEST_ASSERT_EQUAL_INT32(-35, reading.rotation_mdps.y);
+    TEST_ASSERT_EQUAL_INT32(-573440, reading.rotation_mdps.z);
+    TEST_ASSERT_EQUAL_INT32(9806, reading.acceleration_mm_per_s2.x);
+    TEST_ASSERT_EQUAL_INT32(-9806, reading.acceleration_mm_per_s2.y);
+    TEST_ASSERT_EQUAL_INT32(39202, reading.acceleration_mm_per_s2.z);
 }
 
 static void test_configures_the_sensor(void)
@@ -81,10 +81,10 @@ static void test_recovers_from_a_failure_at_any_step(void)
         setUp();
         bus.fail_transfer(step);
         TEST_ASSERT_FALSE(take(*sensor, reading));
-        TEST_ASSERT_EQUAL_INT32(7, reading.vt105_mm_per_s2.x);
-        TEST_ASSERT_EQUAL_INT32(7, reading.st106_mdps.z);
+        TEST_ASSERT_EQUAL_INT32(7, reading.acceleration_mm_per_s2.x);
+        TEST_ASSERT_EQUAL_INT32(7, reading.rotation_mdps.z);
         TEST_ASSERT_TRUE(take(*sensor, reading));
-        TEST_ASSERT_EQUAL_INT32(9806, reading.vt105_mm_per_s2.x);
+        TEST_ASSERT_EQUAL_INT32(9806, reading.acceleration_mm_per_s2.x);
     }
 }
 
@@ -99,11 +99,21 @@ static void test_configures_again_after_a_reconnection(void)
     TEST_ASSERT_EQUAL_INT32(0x48, bus.device(ADDRESS).regs[0x10]);
 }
 
-static void test_adds_its_reading_to_a_sample(void)
+static void test_gives_each_tag_its_own_value(void)
 {
     Sample sample;
     sensor->read_into(sample);
-    TEST_ASSERT_TRUE(sample.vt105_st106.has_value());
+    TEST_ASSERT_TRUE(sample.vt105_mm_per_s2 && sample.st106_mdps);
+    TEST_ASSERT_EQUAL_INT32(9806, sample.vt105_mm_per_s2->x);
+    TEST_ASSERT_EQUAL_INT32(35, sample.st106_mdps->x);
+}
+
+static void test_leaves_its_tags_empty_without_a_reading(void)
+{
+    Sample sample;
+    bus.device(ADDRESS).connected = false;
+    sensor->read_into(sample);
+    TEST_ASSERT_FALSE(sample.vt105_mm_per_s2 || sample.st106_mdps);
 }
 
 int main(void)
@@ -115,6 +125,7 @@ int main(void)
     RUN_EXAMPLE(test_rejects_a_different_chip, __LINE__);
     RUN_EXAMPLE(test_recovers_from_a_failure_at_any_step, __LINE__);
     RUN_EXAMPLE(test_configures_again_after_a_reconnection, __LINE__);
-    RUN_EXAMPLE(test_adds_its_reading_to_a_sample, __LINE__);
+    RUN_EXAMPLE(test_gives_each_tag_its_own_value, __LINE__);
+    RUN_EXAMPLE(test_leaves_its_tags_empty_without_a_reading, __LINE__);
     return UnityEnd();
 }

@@ -1,5 +1,5 @@
-#ifndef VT105_ST106_HPP
-#define VT105_ST106_HPP
+#ifndef ISM330DHCX_HPP
+#define ISM330DHCX_HPP
 
 #include <optional>
 
@@ -8,16 +8,16 @@
 #include "core/interfaces/sensor.hpp"
 #include "core/interfaces/timer.hpp"
 
-/* VT-105 acceleration and ST-106 rotation: the ISM330DHCX on SparkFun SEN-19895. */
-class Vt105St106 final : public Sensor
+/* The ISM330DHCX on SparkFun SEN-19895: VT-105 acceleration and ST-106 rotation. */
+class Ism330dhcx final : public Sensor
 {
 public:
-    constexpr Vt105St106(I2cBus &bus, Timer &timer) : chip_(bus, 0x6B), timer_(timer) {}
+    constexpr Ism330dhcx(I2cBus &bus, Timer &timer) : chip_(bus, 0x6B), timer_(timer) {}
 
     struct Reading
     {
-        Vector3 vt105_mm_per_s2; /* up to +/-39.2 m/s2 (4 g) */
-        Vector3 st106_mdps;      /* thousandths of a degree/s, up to +/-500 */
+        Vector3 acceleration_mm_per_s2; /* up to +/-39.2 m/s2 (4 g) */
+        Vector3 rotation_mdps;          /* thousandths of a degree/s, up to +/-500 */
     };
 
     /* Starts the sensor if needed. Nothing if it does not answer; the next call

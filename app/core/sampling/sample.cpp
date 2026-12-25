@@ -6,15 +6,13 @@ namespace
 {
 constexpr unsigned pascals_as_bar = 5; /* 1 bar is 100000 Pa */
 
-using Motion = Vt105St106::Reading;
-
-/* The value found by following Path into one sensor's reading, if there is one. */
-template <auto Sensor, auto... Path>
+/* The value of one tag, or of one axis of it, if there is one. */
+template <auto Tag, auto... Axis>
 std::optional<int32_t> get(const Sample &sample)
 {
-    const auto &reading = sample.*Sensor;
+    const auto &reading = sample.*Tag;
 
-    return reading ? std::optional(((*reading).*....*Path)) : std::nullopt;
+    return reading ? std::optional(((*reading).*....*Axis)) : std::nullopt;
 }
 
 template <size_t Band>
@@ -29,12 +27,12 @@ constexpr std::array<Sample::Column, 29> Sample::columns = {{
     {"TT-102_degC", 3, get<&Sample::tt102_millicelsius>},
     {"PT-103_bar", pascals_as_bar, get<&Sample::pt103_pascals>},
     {"MT-104_%RH", 3, get<&Sample::mt104_millipercent>},
-    {"VT-105X_m/s2", 3, get<&Sample::vt105_st106, &Motion::vt105_mm_per_s2, &Vector3::x>},
-    {"VT-105Y_m/s2", 3, get<&Sample::vt105_st106, &Motion::vt105_mm_per_s2, &Vector3::y>},
-    {"VT-105Z_m/s2", 3, get<&Sample::vt105_st106, &Motion::vt105_mm_per_s2, &Vector3::z>},
-    {"ST-106X_deg/s", 3, get<&Sample::vt105_st106, &Motion::st106_mdps, &Vector3::x>},
-    {"ST-106Y_deg/s", 3, get<&Sample::vt105_st106, &Motion::st106_mdps, &Vector3::y>},
-    {"ST-106Z_deg/s", 3, get<&Sample::vt105_st106, &Motion::st106_mdps, &Vector3::z>},
+    {"VT-105X_m/s2", 3, get<&Sample::vt105_mm_per_s2, &Vector3::x>},
+    {"VT-105Y_m/s2", 3, get<&Sample::vt105_mm_per_s2, &Vector3::y>},
+    {"VT-105Z_m/s2", 3, get<&Sample::vt105_mm_per_s2, &Vector3::z>},
+    {"ST-106X_deg/s", 3, get<&Sample::st106_mdps, &Vector3::x>},
+    {"ST-106Y_deg/s", 3, get<&Sample::st106_mdps, &Vector3::y>},
+    {"ST-106Z_deg/s", 3, get<&Sample::st106_mdps, &Vector3::z>},
     {"XT-107X_uT", 3, get<&Sample::xt107_nanotesla, &Vector3::x>},
     {"XT-107Y_uT", 3, get<&Sample::xt107_nanotesla, &Vector3::y>},
     {"XT-107Z_uT", 3, get<&Sample::xt107_nanotesla, &Vector3::z>},
@@ -170,7 +168,6 @@ Sample::Lines Sample::csv_row() const
 
 Sample::Lines Sample::report() const
 {
-    const auto &motion = vt105_st106;
     Lines out;
 
     add_time(out, utc);
@@ -178,8 +175,8 @@ Sample::Lines Sample::report() const
     add_line(out, "TT-102", tt102_millicelsius, 3, 1, " degC");
     add_line(out, "PT-103", pt103_pascals, pascals_as_bar, 4, " bar");
     add_line(out, "MT-104", mt104_millipercent, 3, 1, " %RH");
-    add_line(out, "VT-105", motion ? std::optional(motion->vt105_mm_per_s2) : std::nullopt, 2, " m/s2");
-    add_line(out, "ST-106", motion ? std::optional(motion->st106_mdps) : std::nullopt, 1, " deg/s");
+    add_line(out, "VT-105", vt105_mm_per_s2, 2, " m/s2");
+    add_line(out, "ST-106", st106_mdps, 1, " deg/s");
     add_line(out, "XT-107", xt107_nanotesla, 1, " uT");
     add_line(out, "AT-109", light<At109::clear>(*this), 2, 1, " counts (clear)");
     add_line(out, "ET-110", et110_millivolts, 3, 3, " V");

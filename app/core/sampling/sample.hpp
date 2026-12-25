@@ -7,7 +7,6 @@
 
 #include "core/instruments/at109.hpp"
 #include "core/instruments/vector3.hpp"
-#include "core/instruments/vt105_st106.hpp"
 #include "core/sampling/format.hpp"
 
 /* One round of readings. A sensor that did not answer has none. */
@@ -37,7 +36,8 @@ struct Sample
     std::optional<int32_t> tt102_millicelsius;
     std::optional<int32_t> pt103_pascals;
     std::optional<int32_t> mt104_millipercent;
-    std::optional<Vt105St106::Reading> vt105_st106;
+    std::optional<Vector3> vt105_mm_per_s2;
+    std::optional<Vector3> st106_mdps;
     std::optional<Vector3> xt107_nanotesla;
     std::optional<At109::Reading> at109;
     std::optional<int32_t> et110_millivolts;

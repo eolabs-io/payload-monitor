@@ -15,10 +15,10 @@ struct Problem
     bool (*present)(const Sample &sample, bool logged);
 };
 
-template <auto Sensor>
+template <auto Tag>
 bool missing(const Sample &sample, bool)
 {
-    return !(sample.*Sensor).has_value();
+    return !(sample.*Tag).has_value();
 }
 
 bool not_logged(const Sample &, bool logged)
@@ -36,8 +36,8 @@ constexpr std::array<Problem, SystemStatus::problem_count> all_problems = {{
     {"TT-102", missing<&Sample::tt102_millicelsius>},
     {"PT-103", missing<&Sample::pt103_pascals>},
     {"MT-104", missing<&Sample::mt104_millipercent>},
-    {"VT-105", missing<&Sample::vt105_st106>},
-    {"ST-106", missing<&Sample::vt105_st106>},
+    {"VT-105", missing<&Sample::vt105_mm_per_s2>},
+    {"ST-106", missing<&Sample::st106_mdps>},
     {"XT-107", missing<&Sample::xt107_nanotesla>},
     {"UR-108", not_logged},
     {"AT-109", missing<&Sample::at109>},

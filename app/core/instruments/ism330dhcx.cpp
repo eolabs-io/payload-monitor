@@ -1,4 +1,4 @@
-#include "core/instruments/vt105_st106.hpp"
+#include "core/instruments/ism330dhcx.hpp"
 
 #include <algorithm>
 
@@ -44,7 +44,7 @@ Vector3 scale(const uint8_t *raw, int32_t numerator, int32_t denominator)
 }
 } // namespace
 
-bool Vt105St106::start()
+bool Ism330dhcx::start()
 {
     if ((chip_.read_byte(reg::who_am_i) != who_am_i) ||
         !std::ranges::all_of(settings, [this](Setting s) { return chip_.write(s.reg, s.value); }))
@@ -55,7 +55,7 @@ bool Vt105St106::start()
     return true;
 }
 
-std::optional<Vt105St106::Reading> Vt105St106::measure()
+std::optional<Ism330dhcx::Reading> Ism330dhcx::measure()
 {
     const auto raw = chip_.read<12>(reg::out);
 
@@ -63,13 +63,13 @@ std::optional<Vt105St106::Reading> Vt105St106::measure()
     {
         return std::nullopt;
     }
-    return Vt105St106::Reading{
-        .vt105_mm_per_s2 = scale(&(*raw)[6], 11964, 10000), /* 0.122 mg, 1.1964 mm/s2, per count */
-        .st106_mdps      = scale(&(*raw)[0], 35, 2),        /* 17.5 mdps per count */
+    return Ism330dhcx::Reading{
+        .acceleration_mm_per_s2 = scale(&(*raw)[6], 11964, 10000), /* 0.122 mg, 1.1964 mm/s2, per count */
+        .rotation_mdps          = scale(&(*raw)[0], 35, 2),        /* 17.5 mdps per count */
     };
 }
 
-std::optional<Vt105St106::Reading> Vt105St106::read()
+std::optional<Ism330dhcx::Reading> Ism330dhcx::read()
 {
     const auto reading = (started_ || start()) ? measure() : std::nullopt;
 
@@ -77,7 +77,11 @@ std::optional<Vt105St106::Reading> Vt105St106::read()
     return reading;
 }
 
-void Vt105St106::read_into(Sample &sample)
+void Ism330dhcx::read_into(Sample &sample)
 {
-    sample.vt105_st106 = read();
+    if (const auto reading = read())
+    {
+        sample.vt105_mm_per_s2 = reading->acceleration_mm_per_s2;
+        sample.st106_mdps      = reading->rotation_mdps;
+    }
 }

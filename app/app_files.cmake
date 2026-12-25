@@ -5,9 +5,9 @@ mcux_add_source(
             core/instruments/at109.cpp
             core/instruments/bme280.cpp
             core/instruments/ina228.cpp
+            core/instruments/ism330dhcx.cpp
             core/instruments/tt101.cpp
             core/instruments/ur108.cpp
-            core/instruments/vt105_st106.cpp
             core/instruments/xt107.cpp
             core/messaging/control.cpp
             core/messaging/upload.cpp
