@@ -10,6 +10,8 @@ typedef struct
     uint8_t selected; /* register chosen by the last write */
     /* Optional: called after each write, to imitate the device reacting. */
     void (*on_write)(uint8_t reg, const uint8_t *data, size_t size);
+    /* Optional: answers i2c_read instead of regs, for registers wider than a byte. */
+    void (*on_read)(uint8_t reg, uint8_t *data, size_t size);
 } fake_device_t;
 
 void fake_reset(void);

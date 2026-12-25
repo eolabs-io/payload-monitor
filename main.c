@@ -4,11 +4,13 @@
 #include "board_network.h"
 #include "board_platform.h"
 #include "control.h"
+#include "et110_it111_jt112.h"
 #include "fault.h"
 #include "fsl_common.h"
 #include "fsl_debug_console.h"
 #include "xt107.h"
 #include "network_time.h"
+#include "platform.h"
 #include "ur108.h"
 #include "tt101.h"
 #include "sample.h"
@@ -25,6 +27,7 @@ static sample_t take_sample(void)
     static tt102_pt103_mt104_t tt102_pt103_mt104;
     static vt105_st106_t vt105_st106;
     static at109_t at109;
+    static et110_it111_jt112_t et110_it111_jt112;
     const utc_clock_t clock = network_time_clock();
     const int64_t now_ms    = uptime_ms();
     sample_t sample         = {
@@ -38,6 +41,7 @@ static sample_t take_sample(void)
     sample.has_tt102_pt103_mt104 = tt102_pt103_mt104_read(&tt102_pt103_mt104, &sample.tt102_pt103_mt104);
     sample.has_vt105_st106 = vt105_st106_read(&vt105_st106, &sample.vt105_st106);
     sample.has_xt107 = xt107_read(&sample.xt107_nanotesla);
+    sample.has_et110_it111_jt112 = et110_it111_jt112_read(&et110_it111_jt112, &sample.et110_it111_jt112);
     /* Last, because it can take most of a second. */
     sample.has_at109 = at109_read(&at109, &sample.at109);
     return sample;

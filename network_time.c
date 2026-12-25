@@ -5,6 +5,7 @@
 #include "lwip/netdb.h"
 #include "lwip/sockets.h"
 #include "network.h"
+#include "platform.h"
 #include "task.h"
 #include "time_sync.h"
 #include "wifi_settings.h"
@@ -19,14 +20,6 @@
 
 static utc_clock_t shared_clock;
 static const char *volatile status = "starting";
-
-int64_t uptime_ms(void)
-{
-    TimeOut_t now;
-
-    vTaskSetTimeOutState(&now); /* the tick count and how often it has wrapped */
-    return (((int64_t)now.xOverflowCount << 32) | (int64_t)now.xTimeOnEntering) * (int64_t)portTICK_PERIOD_MS;
-}
 
 utc_clock_t network_time_clock(void)
 {

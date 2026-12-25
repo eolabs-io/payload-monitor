@@ -3,9 +3,6 @@
 
 #include "ntp.h"
 
-/* Milliseconds since power-up; does not start again after 49 days. */
-int64_t uptime_ms(void);
-
 /* A task that connects to the network and keeps the clock synced. Never returns. */
 void network_time_task(void *unused);
 

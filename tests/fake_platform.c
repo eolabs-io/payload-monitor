@@ -26,6 +26,7 @@ fake_device_t *fake_device(uint8_t address)
 void fake_fail_transfer(unsigned n) { failing = transfers + n; }
 unsigned fake_transfer_count(void) { return transfers; }
 uint32_t fake_elapsed_ms(void) { return elapsed; }
+int64_t uptime_ms(void) { return elapsed; }
 void delay_ms(uint32_t milliseconds) { elapsed += milliseconds; }
 
 static bool transfer(uint8_t address)
@@ -72,8 +73,18 @@ bool i2c_receive(uint8_t address, uint8_t *data, size_t size)
 
 bool i2c_read(uint8_t address, uint8_t reg, uint8_t *data, size_t size)
 {
-    fake_device(address)->selected = reg;
-    return i2c_receive(address, data, size);
+    fake_device_t *device = fake_device(address);
+
+    device->selected = reg;
+    if (!i2c_receive(address, data, size))
+    {
+        return false;
+    }
+    if (device->on_read != NULL)
+    {
+        device->on_read(reg, data, size);
+    }
+    return true;
 }
 
 fake_network_t fake_network;

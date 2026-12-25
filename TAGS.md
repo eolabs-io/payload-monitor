@@ -21,6 +21,9 @@ a separate instrument mounted in the field.
 | `XT-107` | Magnetic Field Transmitter, X Y Z | µT | MMC5983MA | `A3` |
 | `UR-108` | Multivariable Recorder | | Qwiic OpenLog | `A4` |
 | `AT-109` | Light Spectrum Transmitter, 13 bands | counts | TCS3448 | `A5` |
+| `ET-110` | RW612 Supply Voltage Transmitter | V | INA228 | `A6` |
+| `IT-111` | RW612 Supply Current Transmitter | A | INA228 | `A6` |
+| `JT-112` | RW612 Power Transmitter | W | INA228 | `A6` |
 
 `PT-103` is absolute pressure of the surrounding air.
 
@@ -31,6 +34,10 @@ holds for every kind of light, so use them to compare the same band over time,
 not one band with another. They are scaled as if every measurement used the same
 settings (128x gain for 50 ms).
 
+`IT-111` and `JT-112` are averages since the previous reading, so short bursts
+such as Wi-Fi sending are counted. `ET-110` is the voltage at that moment. They
+cover the RW612 chip only, including its radio, not the rest of the board.
+
 ## Reading a tag
 
 `VT-105X` is **V** (what), **T** (does what), **105** (which one), **X** (axis).
@@ -38,6 +45,9 @@ settings (128x gain for 50 ms).
 | First letter | Measures |
 |---|---|
 | `A` | Analysis, here the colours in light |
+| `E` | Voltage |
+| `I` | Current |
+| `J` | Power |
 | `M` | Moisture / humidity (our choice; ISA leaves it to the user) |
 | `P` | Pressure |
 | `S` | Speed, here rotation |
@@ -63,6 +73,7 @@ is an assembly.
 | `A3` | SparkFun SEN-19895 | `0x6B` for `VT-105` and `ST-106`, `0x30` for `XT-107` |
 | `A4` | SparkFun DEV-15164 | `0x2A` |
 | `A5` | Adafruit 6525 | `0x59` |
+| `A6` | Adafruit 5832, also wired across `JP9` on `A1` | `0x40` |
 
 `MT` here always means Moisture / Humidity Transmitter. IEEE 315 also uses `MT`
 for a measuring transducer; we do not.
@@ -73,7 +84,7 @@ ISO 1219 covers hydraulic and pneumatic circuits. Starfall has none, so no ISO
 ## Rules
 
 - A tag belongs to the job, not the part: a replacement part keeps the tag.
-- Numbers are never reused. The next free number is 110.
+- Numbers are never reused. The next free number is 113.
 - Units are metric and appear in the log's column names, such as `PT-103_bar`.
 - In code, tags are lower case without the dash: `tt101`. A chip that makes
   several measurements has all of its tags: `tt102_pt103_mt104`.

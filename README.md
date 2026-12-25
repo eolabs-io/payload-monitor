@@ -16,6 +16,7 @@ All share one I2C bus: FLEXCOMM2, SDA on GPIO_16, SCL on GPIO_17, 3.3 V.
 | `XT-107` | MMC5983MA, SparkFun SEN-19895 | magnetic field | `0x30` |
 | `UR-108` | Qwiic OpenLog, SparkFun DEV-15164 | (logs to microSD) | `0x2A` |
 | `AT-109` | TCS3448, Adafruit 6525 | light in 12 colour bands and clear | `0x59` |
+| `ET-110`, `IT-111`, `JT-112` | INA228, Adafruit 5832 | the RW612 chip's voltage, current and power | `0x40` |
 
 [TAGS.md](TAGS.md) is the legend: what the tags mean, their units, and the wiring.
 
@@ -24,6 +25,23 @@ missing device is reported and tried again every second.
 
 Each power-up or reconnection writes the CSV header again, which marks where a
 new run begins. The magnetometer is not corrected for nearby metal.
+
+## Measuring the chip's power
+
+The Adafruit 5832 takes the place of jumper `JP9` (`IDD_MCU`), so that the RW612
+chip's supply flows through it. With the board unplugged:
+
+1. Close the `VBUS` jumper on the back of the 5832 with solder, or run a wire
+   from `VBUS` to `VIN+`. Without it `ET-110` and `JT-112` are wrong.
+2. Take the jumper off `JP9`. Its supply pin is the one that a meter shows is
+   connected to `J2` pin 16 (3.3 V).
+3. Wire `VIN+` to the supply pin and `VIN-` to the other pin, with short wires.
+4. Plug the 5832 into the Qwiic chain.
+
+If `IT-111` is negative, swap `VIN+` and `VIN-`. To stop measuring, remove the
+wires and put the jumper back; the board does not run with `JP9` open.
+
+This leaves out the Ethernet chip, flash, LEDs, debugger and sensors.
 
 ## Time
 

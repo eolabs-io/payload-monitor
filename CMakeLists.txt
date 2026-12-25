@@ -25,6 +25,7 @@ mcux_add_source(
             wired_port.c
             src/at109.c
             src/control.c
+            src/et110_it111_jt112.c
             src/format.c
             src/ntp.c
             src/sample.c

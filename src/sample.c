@@ -81,6 +81,8 @@ static void report_time(sample_text_t *out, const sample_t *sample)
 
 sample_text_t sample_to_report(const sample_t *sample)
 {
+    const et110_it111_jt112_reading_t *power = &sample->et110_it111_jt112;
+    const bool has_power                    = sample->has_et110_it111_jt112;
     const tt102_pt103_mt104_reading_t *air = &sample->tt102_pt103_mt104;
     const bool has_air                     = sample->has_tt102_pt103_mt104;
     const bool has_motion                  = sample->has_vt105_st106;
@@ -96,5 +98,8 @@ sample_text_t sample_to_report(const sample_t *sample)
     report_vector(&out, "XT-107", sample->has_xt107, sample->xt107_nanotesla, 1U, " uT");
     report(&out, "AT-109", sample->has_at109, format_decimal(sample->at109.centicounts[AT109_CLEAR], 2U, 1U),
            " counts (clear)");
+    report(&out, "ET-110", has_power, format_decimal(power->et110_millivolts, 3U, 3U), " V");
+    report(&out, "IT-111", has_power, format_decimal(power->it111_microamps, 6U, 4U), " A");
+    report(&out, "JT-112", has_power, format_decimal(power->jt112_microwatts, 6U, 3U), " W");
     return out;
 }

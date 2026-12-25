@@ -21,6 +21,7 @@ static void take_sample(int64_t now_ms)
         .has_vt105_st106 = true, .vt105_st106 = {{118, -49, 9806}, {100, -200, wobble}},
         .has_at109 = true, .at109 = {{50000, 61000, 72000, 80000, 95000, 99000, 105000, 110000, 98000, 90000, 60000,
                                       40000, 1500000 + (1000 * wobble)}},
+        .has_et110_it111_jt112 = true, .et110_it111_jt112 = {3301, 120000 + (1000 * wobble), 396120 + (3301 * wobble)},
         /* XT-107 is "unplugged". */
     };
     sample_queue_push(&queue, &sample);

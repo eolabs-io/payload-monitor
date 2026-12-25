@@ -19,4 +19,7 @@ bool i2c_receive(uint8_t address, uint8_t *data, size_t size);
 
 void delay_ms(uint32_t milliseconds);
 
+/* Milliseconds since power-up; does not start again after 49 days. */
+int64_t uptime_ms(void);
+
 #endif

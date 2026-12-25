@@ -93,3 +93,11 @@ void delay_ms(uint32_t milliseconds)
     /* One more, because the first tick may be about to happen. */
     vTaskDelay(pdMS_TO_TICKS(milliseconds) + 1U);
 }
+
+int64_t uptime_ms(void)
+{
+    TimeOut_t now;
+
+    vTaskSetTimeOutState(&now); /* the tick count and how often it has wrapped */
+    return (((int64_t)now.xOverflowCount << 32) | (int64_t)now.xTimeOnEntering) * (int64_t)portTICK_PERIOD_MS;
+}
