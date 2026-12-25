@@ -10,10 +10,6 @@
 
 using NtpPacket = std::array<uint8_t, 48>;
 
-/* A reply's timing error is at most half its round trip, so refusing slow
- * replies keeps each sync within 50 ms of the server. */
-constexpr int64_t ntp_max_round_trip_ms = 100;
-
 /* How this board's uptime relates to UTC. There is none until the first sync. */
 struct UtcClock
 {
@@ -23,12 +19,27 @@ struct UtcClock
     constexpr int64_t utc(int64_t uptime_ms) const { return utc_at_start_ms + uptime_ms; }
 };
 
-/* id is any hard-to-guess number; the server sends it back. */
-NtpPacket ntp_request(uint64_t id);
+/* One question to a time server, and how to judge the reply. */
+class NtpQuery
+{
+public:
+    /* id is any hard-to-guess number; the server sends it back. */
+    constexpr explicit NtpQuery(uint64_t id) : id_(id) {}
 
-/* The clock according to a reply, or nothing if it cannot be trusted. sent_ms and
- * received_ms are uptimes. */
-std::optional<UtcClock> ntp_read_reply(std::span<const uint8_t> reply, uint64_t id, int64_t sent_ms,
-                                       int64_t received_ms);
+    NtpPacket request() const;
+
+    /* The clock according to a reply, or nothing if it cannot be trusted. sent_ms
+     * and received_ms are uptimes. */
+    std::optional<UtcClock> read_reply(std::span<const uint8_t> reply, int64_t sent_ms, int64_t received_ms) const;
+
+private:
+    bool trusts(std::span<const uint8_t> reply) const;
+
+    /* A reply's timing error is at most half its round trip, so refusing slow
+     * replies keeps each sync within 50 ms of the server. */
+    static constexpr int64_t max_round_trip_ms = 100;
+
+    uint64_t id_;
+};
 
 #endif

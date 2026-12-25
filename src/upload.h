@@ -14,29 +14,37 @@ struct DeviceId
     const char *boot;   /* 8 hex digits, different at every power-up */
 };
 
-/* One exchange of messages with the server; docs/api.md describes them. */
+/* Sends the queue to the server and passes its commands to the control, one
+ * exchange of messages at a time; docs/api.md describes them. */
 class Upload
 {
 public:
     static constexpr uint32_t batch_max = 20;
 
+    constexpr Upload(const DeviceId &id, SampleQueue &queue, Control &control)
+        : id_(id), queue_(queue), control_(control)
+    {
+    }
+
     /* Write a request with the board's status, the oldest waiting readings, if any,
      * and the results of commands. */
-    void build(const DeviceId &id, const SampleQueue &queue, const UtcClock &clock, const Control &control,
-               const SystemStatus &status);
+    void build(const UtcClock &clock, const SystemStatus &status);
 
     /* Take in the server's reply: forget the readings it saved and carry out its
      * commands. Returns false, changing nothing, unless it saved every reading. */
-    bool accept(std::string_view reply, SampleQueue &queue, Control &control) const;
+    bool accept(std::string_view reply);
 
     const char *json() const { return json_.c_str(); }
     uint32_t count() const { return count_; } /* readings included */
 
 private:
-    void append_status(const SystemStatus &status, const SampleQueue &queue, const Settings &settings);
-    void append_sample(const DeviceId &id, uint32_t sequence, const Sample &sample, const UtcClock &clock);
-    void append_results(const char *name, const Control &control, bool rejected);
+    void append_status(const SystemStatus &status);
+    void append_sample(uint32_t sequence, const UtcClock &clock);
+    void append_results(const char *name, bool rejected);
 
+    DeviceId id_;
+    SampleQueue &queue_;
+    Control &control_;
     Text<24576> json_;
     uint32_t count_         = 0;
     uint32_t next_sequence_ = 0; /* the first reading after those included */

@@ -5,6 +5,7 @@ extern "C" {
 
 #include <stdio.h>
 #include <string.h>
+#include <string>
 
 static const DeviceId id = {"SF1", "8f3a21c4"};
 static const UtcClock utc = {.utc_at_start_ms = 1798135340000LL, .synced_ms = 0};
@@ -20,7 +21,7 @@ static const Sample full = {
 };
 static SampleQueue queue;
 static Control control;
-static Upload upload;
+static Upload upload{id, queue, control};
 static SystemStatus status;
 
 extern "C" void setUp(void)
@@ -28,7 +29,6 @@ extern "C" void setUp(void)
     queue = SampleQueue{};
     status = SystemStatus{.network = NetworkLink::wired, .uptime_s = 61, .clock_age_s = 42};
     control = Control{};
-    upload = Upload{};
 }
 extern "C" void tearDown(void) {}
 
@@ -40,11 +40,11 @@ static void push(const Sample *sample, unsigned times)
     }
 }
 
-static void build(void) { upload.build(id, queue, utc, control, status); }
+static void build(void) { upload.build(utc, status); }
 
 static bool accept(const char *reply)
 {
-    return upload.accept(reply, queue, control);
+    return upload.accept(reply);
 }
 
 static void test_a_request_has_every_reading(void)
@@ -101,8 +101,9 @@ static void test_the_status_names_problems_and_the_backlog(void)
 
     push(&full, SampleQueue::capacity + 3U);
     status = SystemStatus::after(nothing, true, NetworkLink::wifi);
-    control.settings.sample_interval_s = 2;
-    control.settings.send_interval_s = 30;
+    build();
+    TEST_ASSERT_TRUE(accept("{\"saved\":20,\"commands\":[{\"id\":\"c1\",\"set_sample_interval_s\":2,\"set_send_interval_s\":30}]}"));
+    push(&full, 20);
     build();
     TEST_ASSERT_TRUE(strstr(upload.json(), "\"state\":\"degraded\",\"problems\":[\"TT-101\",\"TT-102\",") != NULL);
     TEST_ASSERT_TRUE(strstr(upload.json(), ",\"clock\"],\"network\":\"wifi\",\"uptime_s\":5,\"clock_age_s\":null,"
@@ -127,16 +128,15 @@ static void test_an_unsaved_batch_is_sent_again_with_the_same_ids(void)
 {
     static const char *const bad[] = {"", "busy", "{}", "[]", "{\"saved\":1}", "{\"saved\":3}", "{\"saved\":\"2\"}",
                                       "{\"saved\":2"};
-    static Upload first;
 
     push(&full, 2);
     build();
-    first = upload;
+    const std::string first = upload.json();
     for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++)
     {
         TEST_ASSERT_FALSE(accept(bad[i]));
         build();
-        TEST_ASSERT_EQUAL_STRING(first.json(), upload.json());
+        TEST_ASSERT_EQUAL_STRING(first.c_str(), upload.json());
     }
 }
 
@@ -157,7 +157,7 @@ static void test_command_results_are_reported_until_they_arrive(void)
     build();
     TEST_ASSERT_TRUE(accept("{\"saved\":0,\"commands\":[{\"id\":\"c1\",\"set_sample_interval_s\":10},"
                             "{\"id\":\"c2\",\"boil\":1},{\"id\":\"3\",\"sample_now\":true},{\"id\":\"c4\"}]}"));
-    TEST_ASSERT_EQUAL_INT32(10, control.settings.sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(10, control.settings().sample_interval_s);
     build();
     TEST_ASSERT_TRUE(strstr(upload.json(), results) != NULL);
     TEST_ASSERT_FALSE(accept(""));
@@ -173,13 +173,13 @@ static void test_a_refused_reply_carries_out_no_commands(void)
     push(&full, 1);
     build();
     TEST_ASSERT_FALSE(accept("{\"saved\":0,\"commands\":[{\"id\":\"c1\",\"set_sample_interval_s\":10}]}"));
-    TEST_ASSERT_EQUAL_INT32(1, control.settings.sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(1, control.settings().sample_interval_s);
 }
 
 static void test_the_reply_need_not_end_with_a_zero_byte(void)
 {
     build();
-    TEST_ASSERT_TRUE(upload.accept(std::string_view("{\"saved\":0}garbage", 11), queue, control));
+    TEST_ASSERT_TRUE(upload.accept(std::string_view("{\"saved\":0}garbage", 11)));
 }
 
 static void test_deeply_nested_replies_are_refused(void)
@@ -223,7 +223,8 @@ static void test_the_largest_request_fits(void)
         control.handle(commands);
         cJSON_Delete(commands);
     }
-    upload.build(longest, queue, utc, control, status);
+    static Upload upload{longest, queue, control};
+    upload.build(utc, status);
     TEST_ASSERT_EQUAL_INT32(Upload::batch_max, upload.count());
     cJSON *parsed = cJSON_Parse(upload.json());
     TEST_ASSERT_TRUE(parsed != NULL);

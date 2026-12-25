@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compile the code in src/ for this Mac, run its unit tests and show coverage.
-# Each tests/test_*.cpp is its own program, linked with the simulated hardware.
+# Each tests/test_*.cpp is its own program.
 set -eu
 app=$(cd "$(dirname "$0")" && pwd)
 . "$app/sdk.sh"
@@ -20,14 +20,14 @@ cc -std=c99 -w -DCJSON_NESTING_LIMIT=8 -c "$cjson/cJSON.c" -o "$out/cJSON.o"
 run_test() {
     $cxx -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all \
         -fprofile-instr-generate -fcoverage-mapping -Isrc -isystem "$unity" -isystem "$cjson" \
-        src/*.cpp tests/fake_platform.cpp "tests/$1.cpp" "$out/unity.o" "$out/cJSON.o" -o "$out/$1" &&
+        src/*.cpp "tests/$1.cpp" "$out/unity.o" "$out/cJSON.o" -o "$out/$1" &&
         LLVM_PROFILE_FILE="$out/$1.profraw" "$out/$1" && touch "$out/$1.passed"
 }
 
 # The server, and the board's message code talking to it.
 run_server_tests() {
     $cxx -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-        -Isrc -isystem "$cjson" src/*.cpp tests/fake_platform.cpp server/simulated_board.cpp "$out/cJSON.o" \
+        -Isrc -isystem "$cjson" src/*.cpp server/simulated_board.cpp "$out/cJSON.o" \
         -o "$out/simulated_board" &&
         SIMULATOR="$out/simulated_board" python3 -B server/test_server.py && touch "$out/server.passed"
 }

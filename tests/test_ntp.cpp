@@ -45,7 +45,7 @@ extern "C" void tearDown(void) {}
 
 static bool sync_between(int64_t sent_ms, int64_t received_ms)
 {
-    const auto latest = ntp_read_reply(reply, ID, sent_ms, received_ms);
+    const auto latest = NtpQuery{ID}.read_reply(reply, sent_ms, received_ms);
 
     board_clock = latest ? latest : board_clock;
     return latest.has_value();
@@ -68,7 +68,7 @@ static void test_request_is_a_client_packet_carrying_the_id(void)
     const uint8_t id[] = {0x01, 0x23, 0x45, 0x67, 0x89, 0xAB, 0xCD, 0xEF};
 
     memcpy(&expected[40], id, sizeof id);
-    TEST_ASSERT_TRUE(expected == ntp_request(ID));
+    TEST_ASSERT_TRUE(expected == NtpQuery{ID}.request());
 }
 
 static void test_server_time_is_matched_to_the_middle_of_the_round_trip(void)
@@ -145,8 +145,8 @@ static void test_rounding_may_make_a_fast_round_trip_look_1_ms_short(void)
 
 static void test_wrong_sizes_are_refused(void)
 {
-    TEST_ASSERT_FALSE(ntp_read_reply(std::span(reply).first(47), ID, 0, 0).has_value());
-    TEST_ASSERT_FALSE(ntp_read_reply({}, ID, 0, 0).has_value());
+    TEST_ASSERT_FALSE(NtpQuery{ID}.read_reply(std::span(reply).first(47), 0, 0).has_value());
+    TEST_ASSERT_FALSE(NtpQuery{ID}.read_reply({}, 0, 0).has_value());
 }
 
 static void test_a_reply_to_something_else_is_refused(void)

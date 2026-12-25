@@ -1,15 +1,18 @@
-#include "fake_platform.h"
+#include "fake_hardware.h"
 #include "ur108.h"
 extern "C" {
 #include "unity.h"
 }
+
+#include <optional>
 
 #include <string.h>
 
 #define ADDRESS 0x2AU
 #define HEADER  "a,b\r\n"
 
-static Ur108 logger;
+static FakeI2cBus bus;
+static std::optional<Ur108> logger;
 static char file_name[32];
 static char contents[512];
 static size_t synced; /* bytes safely on the card */
@@ -17,7 +20,7 @@ static bool can_open;
 
 static void react(uint8_t reg, const uint8_t *data, size_t size)
 {
-    uint8_t *status = &fake_device(ADDRESS)->regs[0x01];
+    uint8_t *status = &bus.device(ADDRESS).regs[0x01];
 
     if (reg == 0x0BU)
     {
@@ -37,11 +40,11 @@ static void react(uint8_t reg, const uint8_t *data, size_t size)
 
 extern "C" void setUp(void)
 {
-    fake_reset();
-    fake_device(ADDRESS)->connected = true;
-    fake_device(ADDRESS)->regs[0x01] = 0x01; /* card ready */
-    fake_device(ADDRESS)->on_write = react;
-    logger = Ur108{};
+    bus = {};
+    bus.device(ADDRESS).connected = true;
+    bus.device(ADDRESS).regs[0x01] = 0x01; /* card ready */
+    bus.device(ADDRESS).on_write = react;
+    logger.emplace(bus);
     file_name[0] = '\0';
     contents[0] = '\0';
     synced = 0;
@@ -51,15 +54,15 @@ extern "C" void tearDown(void) {}
 
 static void test_writes_the_header_once_then_each_line(void)
 {
-    TEST_ASSERT_TRUE(logger.append(HEADER, "1,2\r\n"));
-    TEST_ASSERT_TRUE(logger.append(HEADER, "3,4\r\n"));
+    TEST_ASSERT_TRUE(logger->append(HEADER, "1,2\r\n"));
+    TEST_ASSERT_TRUE(logger->append(HEADER, "3,4\r\n"));
     TEST_ASSERT_EQUAL_STRING("STARFALL.CSV", file_name);
     TEST_ASSERT_EQUAL_STRING(HEADER "1,2\r\n3,4\r\n", contents);
 }
 
 static void test_saves_every_line_to_the_card(void)
 {
-    TEST_ASSERT_TRUE(logger.append(HEADER, "1,2\r\n"));
+    TEST_ASSERT_TRUE(logger->append(HEADER, "1,2\r\n"));
     TEST_ASSERT_EQUAL_INT32((int32_t)strlen(contents), (int32_t)synced);
 }
 
@@ -75,22 +78,22 @@ static void test_splits_long_lines(void)
         char line[64] = {};
         setUp();
         memcpy(line, text, sizes[i]);
-        TEST_ASSERT_TRUE(logger.append("", line));
+        TEST_ASSERT_TRUE(logger->append("", line));
         TEST_ASSERT_EQUAL_STRING(line, contents);
     }
 }
 
 static void test_reports_a_missing_card(void)
 {
-    fake_device(ADDRESS)->regs[0x01] = 0x00;
-    TEST_ASSERT_FALSE(logger.append(HEADER, "1,2\r\n"));
+    bus.device(ADDRESS).regs[0x01] = 0x00;
+    TEST_ASSERT_FALSE(logger->append(HEADER, "1,2\r\n"));
     TEST_ASSERT_EQUAL_STRING("", contents);
 }
 
 static void test_reports_a_file_that_will_not_open(void)
 {
     can_open = false;
-    TEST_ASSERT_FALSE(logger.append(HEADER, "1,2\r\n"));
+    TEST_ASSERT_FALSE(logger->append(HEADER, "1,2\r\n"));
     TEST_ASSERT_EQUAL_STRING("", contents);
 }
 
@@ -98,16 +101,16 @@ static void test_reopens_the_file_after_a_failure_at_any_step(void)
 {
     unsigned steps;
 
-    TEST_ASSERT_TRUE(logger.append(HEADER, "1,2\r\n"));
-    steps = fake_transfer_count();
+    TEST_ASSERT_TRUE(logger->append(HEADER, "1,2\r\n"));
+    steps = bus.transfer_count();
     TEST_ASSERT_TRUE(steps > 1U);
     for (unsigned step = 1; step <= steps; step++)
     {
         setUp();
-        fake_fail_transfer(step);
-        TEST_ASSERT_FALSE(logger.append(HEADER, "1,2\r\n"));
+        bus.fail_transfer(step);
+        TEST_ASSERT_FALSE(logger->append(HEADER, "1,2\r\n"));
         contents[0] = '\0';
-        TEST_ASSERT_TRUE(logger.append(HEADER, "3,4\r\n"));
+        TEST_ASSERT_TRUE(logger->append(HEADER, "3,4\r\n"));
         TEST_ASSERT_EQUAL_STRING(HEADER "3,4\r\n", contents);
     }
 }

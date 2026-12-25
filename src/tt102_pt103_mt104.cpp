@@ -3,14 +3,12 @@
 #include <algorithm>
 
 #include "bytes.h"
-#include "i2c_device.h"
+#include "sample.h"
 
 namespace
 {
 using Calibration = Tt102Pt103Mt104::Calibration;
 using Reading     = Tt102Pt103Mt104::Reading;
-
-constexpr I2cDevice chip{0x77};
 
 namespace reg
 {
@@ -138,19 +136,20 @@ std::optional<Reading> convert(const Calibration &c, Raw raw)
         .mt104_millipercent = static_cast<int32_t>(humidity_millipercent(c, raw.humidity, fine)),
     };
 }
+} // namespace
 
-std::optional<Calibration> start()
+std::optional<Calibration> Tt102Pt103Mt104::start()
 {
-    if (chip.read_byte(reg::chip_id) != chip_id)
+    if (chip_.read_byte(reg::chip_id) != chip_id)
     {
         return std::nullopt;
     }
-    const auto low = chip.read<26>(reg::calibration_low);
+    const auto low = chip_.read<26>(reg::calibration_low);
     if (!low)
     {
         return std::nullopt;
     }
-    const auto high = chip.read<7>(reg::calibration_high);
+    const auto high = chip_.read<7>(reg::calibration_high);
     if (!high)
     {
         return std::nullopt;
@@ -158,18 +157,17 @@ std::optional<Calibration> start()
     return parse_calibration(*low, *high);
 }
 
-std::optional<Reading> measure(const Calibration &calibration)
+std::optional<Reading> Tt102Pt103Mt104::measure(const Calibration &calibration)
 {
     /* The humidity setting only takes effect once the measure register is written. */
-    if (!chip.write(reg::ctrl_humidity, humidity_x1) || !chip.write(reg::ctrl_measure, all_x1_one_shot))
+    if (!chip_.write(reg::ctrl_humidity, humidity_x1) || !chip_.write(reg::ctrl_measure, all_x1_one_shot))
     {
         return std::nullopt;
     }
-    delay_ms(measurement_ms);
-    const auto data = chip.read<8>(reg::data);
+    timer_.wait_ms(measurement_ms);
+    const auto data = chip_.read<8>(reg::data);
     return data ? convert(calibration, parse_raw(*data)) : std::nullopt;
 }
-} // namespace
 
 std::optional<Reading> Tt102Pt103Mt104::read()
 {
@@ -183,4 +181,9 @@ std::optional<Reading> Tt102Pt103Mt104::read()
         calibration_.reset();
     }
     return reading;
+}
+
+void Tt102Pt103Mt104::read_into(Sample &sample)
+{
+    sample.tt102_pt103_mt104 = read();
 }

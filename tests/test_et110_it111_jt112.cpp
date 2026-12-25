@@ -1,9 +1,12 @@
 #include "et110_it111_jt112.h"
-#include "fake_platform.h"
+#include "fake_hardware.h"
 #include "take.h"
+#include "sample.h"
 extern "C" {
 #include "unity.h"
 }
+
+#include <optional>
 
 #define ADDRESS 0x40U
 
@@ -14,14 +17,16 @@ static uint16_t maker, part;
 static double volts, amps;
 static double charge, energy; /* coulombs and joules */
 static uint32_t counted_ms;
-static Et110It111Jt112 sensor;
+static FakeI2cBus bus;
+static FakeTimer timer;
+static std::optional<Et110It111Jt112> sensor;
 static Et110It111Jt112::Reading reading;
 
 static void pass_time(void)
 {
-    const double seconds = (fake_elapsed_ms() - counted_ms) / 1000.0;
+    const double seconds = (timer.elapsed_ms() - counted_ms) / 1000.0;
 
-    counted_ms = fake_elapsed_ms();
+    counted_ms = timer.elapsed_ms();
     if (adc_config == 0xB92AU) /* always measuring current and voltage */
     {
         charge += amps * seconds;
@@ -33,7 +38,7 @@ static void run(double new_amps, uint32_t milliseconds)
 {
     pass_time();
     amps = new_amps;
-    delay_ms(milliseconds);
+    timer.wait_ms(milliseconds);
     pass_time();
 }
 
@@ -85,10 +90,11 @@ static void on_read(uint8_t reg, uint8_t *data, size_t size)
 
 extern "C" void setUp(void)
 {
-    fake_reset();
-    fake_device(ADDRESS)->connected = true;
-    fake_device(ADDRESS)->on_write = on_write;
-    fake_device(ADDRESS)->on_read = on_read;
+    bus = {};
+    timer = {};
+    bus.device(ADDRESS).connected = true;
+    bus.device(ADDRESS).on_write = on_write;
+    bus.device(ADDRESS).on_read = on_read;
     config = 0;
     adc_config = 0xFB68U;
     shunt_cal = 0x1000U;
@@ -99,7 +105,7 @@ extern "C" void setUp(void)
     charge = 12.5; /* left over from before we started */
     energy = 41.0;
     counted_ms = 0;
-    sensor = Et110It111Jt112{};
+    sensor.emplace(bus, timer);
     reading = Et110It111Jt112::Reading{5, 5, 5};
 }
 extern "C" void tearDown(void) {}
@@ -111,7 +117,7 @@ static void expect_near(int32_t expected, int32_t actual, int32_t tolerance)
 
 static void expect_reading(int32_t millivolts, int32_t microamps, int32_t microwatts)
 {
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(millivolts, reading.et110_millivolts);
     expect_near(microamps, reading.it111_microamps, 60 + (((microamps < 0) ? -microamps : microamps) / 1000));
     expect_near(microwatts, reading.jt112_microwatts, 3000);
@@ -120,7 +126,7 @@ static void expect_reading(int32_t millivolts, int32_t microamps, int32_t microw
 static void test_the_first_reading_is_already_right(void)
 {
     expect_reading(3300, 120000, 396000);
-    TEST_ASSERT_TRUE(fake_elapsed_ms() >= 100U);
+    TEST_ASSERT_TRUE(timer.elapsed_ms() >= 100U);
 }
 
 static void test_averages_bursts_between_readings(void)
@@ -129,7 +135,7 @@ static void test_averages_bursts_between_readings(void)
     run(0.05, 900);
     run(0.55, 100);
     expect_reading(3300, 100000, 330000);
-    TEST_ASSERT_TRUE(fake_elapsed_ms() < 1200U); /* and did not start again */
+    TEST_ASSERT_TRUE(timer.elapsed_ms() < 1200U); /* and did not start again */
 }
 
 static void test_averages_over_the_longest_interval(void)
@@ -144,7 +150,7 @@ static void test_the_smallest_current_shows(void)
     amps = 0;
     expect_reading(3300, 0, 0);
     run(0.001, 10000);
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     expect_near(1000, reading.it111_microamps, 2);
     expect_near(3300, reading.jt112_microwatts, 30);
 }
@@ -160,7 +166,7 @@ static void test_totals_may_wrap_round(void)
     expect_reading(3300, 120000, 396000);
     /* 40 bits of 5 uC, and of 256 uJ */
     run(0, 1);
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     charge += 1099511627776.0 * current_lsb();
     energy += 1099511627776.0 * 51.2 * current_lsb();
     run(0.2, 1000);
@@ -171,17 +177,17 @@ static void test_converts_voltage(void)
 {
     volts = 5.0125;
     amps = 0;
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     expect_near(5012, reading.et110_millivolts, 1);
     volts = 0;
-    delay_ms(1000);
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    timer.wait_ms(1000);
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(0, reading.et110_millivolts);
 }
 
 static void expect_no_reading(void)
 {
-    TEST_ASSERT_FALSE(take(sensor, reading));
+    TEST_ASSERT_FALSE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(5, reading.et110_millivolts);
     TEST_ASSERT_EQUAL_INT32(5, reading.it111_microamps);
     TEST_ASSERT_EQUAL_INT32(5, reading.jt112_microwatts);
@@ -220,16 +226,23 @@ static void test_recovers_from_a_failure_at_any_step(void)
 {
     unsigned steps;
 
-    TEST_ASSERT_TRUE(take(sensor, reading));
-    steps = fake_transfer_count();
+    TEST_ASSERT_TRUE(take(*sensor, reading));
+    steps = bus.transfer_count();
     TEST_ASSERT_TRUE(steps > 1U);
     for (unsigned step = 1; step <= steps; step++)
     {
         setUp();
-        fake_fail_transfer(step);
+        bus.fail_transfer(step);
         expect_no_reading();
         expect_reading(3300, 120000, 396000);
     }
+}
+
+static void test_adds_its_reading_to_a_sample(void)
+{
+    Sample sample;
+    sensor->read_into(sample);
+    TEST_ASSERT_TRUE(sample.et110_it111_jt112.has_value());
 }
 
 int main(void)
@@ -246,5 +259,6 @@ int main(void)
     RUN_EXAMPLE(test_rejects_a_different_chip, __LINE__);
     RUN_EXAMPLE(test_accepts_later_versions_of_the_chip, __LINE__);
     RUN_EXAMPLE(test_recovers_from_a_failure_at_any_step, __LINE__);
+    RUN_EXAMPLE(test_adds_its_reading_to_a_sample, __LINE__);
     return UnityEnd();
 }

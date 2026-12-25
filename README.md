@@ -101,13 +101,20 @@ light twice a second until it is reset. The console says where it failed.
 
 ## Layout
 
-- `main.cpp`: hardware start-up and the main loop
+- `main.cpp`: starts the hardware, then the one `Starfall` object
+- `starfall.h`: the whole application: every object, and how they are connected
+- `recorder.cpp`: the task that takes, saves and shows samples (`Recorder`)
+- `time_keeper.cpp`: the task that keeps the clock synced (`TimeKeeper`)
+- `network.cpp`: both connections (`Network`), which share `ip_connection.cpp`;
+  `wired_connection.cpp` and `wifi_connection.cpp` are the two kinds
+- `ntp_server.cpp`: questions to a time server (`NtpServer`)
+- `board_i2c_bus.cpp`, `board_timer.cpp`: I2C and delays, using the NXP SDK
+- `rtos_task.h`, `network_lock.h`: FreeRTOS tasks and lwIP's lock as objects
 - `fault.cpp`: what the board does if FreeRTOS fails
-- `platform.cpp`: I2C and delays, using the NXP SDK
-- `network.cpp`, `wired_port.cpp`: the wired port and Wi-Fi
-- `network_time.cpp`: time server requests
 - `config/`: our changes to NXP's settings
-- `src/`: device drivers and formatting with no NXP code, so they run on a Mac
+- `src/`: everything with no NXP code, so it runs on a Mac. Objects here reach the
+  hardware only through the interfaces `I2cBus`, `Timer`, `Connection`,
+  `TimeServer` and `UtcSource`; every sensor is a `Sensor`
 - `nxp_network.h`: how to include NXP's network headers from C++
 - `mac.sh`: how the scripts compile C++ for the Mac
 - `server/`: the server and the pretend board (Python, nothing to install)

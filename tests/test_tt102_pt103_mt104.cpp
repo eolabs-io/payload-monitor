@@ -1,9 +1,12 @@
 #include "tt102_pt103_mt104.h"
-#include "fake_platform.h"
+#include "fake_hardware.h"
 #include "take.h"
+#include "sample.h"
 extern "C" {
 #include "unity.h"
 }
+
+#include <optional>
 
 #include <string.h>
 
@@ -16,7 +19,9 @@ static const uint8_t calibration_low[26] = {0x70, 0x6B, 0x43, 0x67, 0x18, 0xFC, 
                                             0x8C, 0x3C, 0xF8, 0xC6, 0x70, 0x17, 0x00, 0x4B};
 static const uint8_t calibration_high[7] = {0x6A, 0x01, 0x00, 0x13, 0x29, 0x03, 0x1E};
 
-static Tt102Pt103Mt104 sensor;
+static FakeI2cBus bus;
+static FakeTimer timer;
+static std::optional<Tt102Pt103Mt104> sensor;
 static Tt102Pt103Mt104::Reading reading;
 
 static void set_raw(uint32_t pressure, uint32_t temperature, uint32_t humidity)
@@ -24,28 +29,29 @@ static void set_raw(uint32_t pressure, uint32_t temperature, uint32_t humidity)
     const uint8_t raw[8] = {(uint8_t)(pressure >> 12), (uint8_t)(pressure >> 4), (uint8_t)(pressure << 4),
                             (uint8_t)(temperature >> 12), (uint8_t)(temperature >> 4), (uint8_t)(temperature << 4),
                             (uint8_t)(humidity >> 8), (uint8_t)humidity};
-    memcpy(&fake_device(ADDRESS)->regs[0xF7], raw, sizeof raw);
+    memcpy(&bus.device(ADDRESS).regs[0xF7], raw, sizeof raw);
 }
 
 extern "C" void setUp(void)
 {
-    fake_device_t *device;
+    FakeDevice *device;
 
-    fake_reset();
-    device = fake_device(ADDRESS);
+    bus = {};
+    timer = {};
+    device = &bus.device(ADDRESS);
     device->connected = true;
     device->regs[0xD0] = 0x60;
     memcpy(&device->regs[0x88], calibration_low, sizeof calibration_low);
     memcpy(&device->regs[0xE1], calibration_high, sizeof calibration_high);
     set_raw(415148, 519888, 30000);
-    sensor = Tt102Pt103Mt104{};
+    sensor.emplace(bus, timer);
     reading = Tt102Pt103Mt104::Reading{1, 2, 3};
 }
 extern "C" void tearDown(void) {}
 
 static void assert_reading(int32_t millicelsius, int32_t pascals, int32_t humidity)
 {
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(millicelsius, reading.tt102_millicelsius);
     TEST_ASSERT_EQUAL_INT32(pascals, reading.pt103_pascals);
     TEST_ASSERT_EQUAL_INT32(humidity, reading.mt104_millipercent);
@@ -53,7 +59,7 @@ static void assert_reading(int32_t millicelsius, int32_t pascals, int32_t humidi
 
 static void assert_no_reading(void)
 {
-    TEST_ASSERT_FALSE(take(sensor, reading));
+    TEST_ASSERT_FALSE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(1, reading.tt102_millicelsius);
     TEST_ASSERT_EQUAL_INT32(2, reading.pt103_pascals);
     TEST_ASSERT_EQUAL_INT32(3, reading.mt104_millipercent);
@@ -72,7 +78,7 @@ static void test_matches_bosch_below_zero(void)
 
 static void test_matches_bosch_when_warm_with_full_calibration(void)
 {
-    fake_device(ADDRESS)->regs[0xE3] = 40; /* h3, zero in the other cases */
+    bus.device(ADDRESS).regs[0xE3] = 40; /* h3, zero in the other cases */
     set_raw(415148, 600031, 30000);        /* only right if the low bits count */
     assert_reading(50120, 104529, 56203);
 }
@@ -88,21 +94,21 @@ static void test_limits_humidity_to_0_and_100_percent(void)
 static void test_measures_everything_once_then_sleeps(void)
 {
     assert_reading(25080, 100653, 54997);
-    TEST_ASSERT_EQUAL_INT32(0x01, fake_device(ADDRESS)->regs[0xF2]); /* humidity x1 */
-    TEST_ASSERT_EQUAL_INT32(0x25, fake_device(ADDRESS)->regs[0xF4]); /* temperature x1, pressure x1, one shot */
-    TEST_ASSERT_TRUE(fake_elapsed_ms() >= 10U); /* datasheet maximum is 9.3 ms */
+    TEST_ASSERT_EQUAL_INT32(0x01, bus.device(ADDRESS).regs[0xF2]); /* humidity x1 */
+    TEST_ASSERT_EQUAL_INT32(0x25, bus.device(ADDRESS).regs[0xF4]); /* temperature x1, pressure x1, one shot */
+    TEST_ASSERT_TRUE(timer.elapsed_ms() >= 10U); /* datasheet maximum is 9.3 ms */
 }
 
 static void test_reads_calibration_only_once(void)
 {
     assert_reading(25080, 100653, 54997);
-    memset(&fake_device(ADDRESS)->regs[0x88], 0, 26);
+    memset(&bus.device(ADDRESS).regs[0x88], 0, 26);
     assert_reading(25080, 100653, 54997);
 }
 
 static void test_rejects_a_different_chip(void)
 {
-    fake_device(ADDRESS)->regs[0xD0] = 0x58; /* BMP280: no humidity */
+    bus.device(ADDRESS).regs[0xD0] = 0x58; /* BMP280: no humidity */
     assert_no_reading();
 }
 
@@ -110,10 +116,10 @@ static void test_rejects_a_different_chip_swapped_in_later(void)
 {
     assert_reading(25080, 100653, 54997);
     reading = Tt102Pt103Mt104::Reading{1, 2, 3};
-    fake_device(ADDRESS)->connected = false;
+    bus.device(ADDRESS).connected = false;
     assert_no_reading();
-    fake_device(ADDRESS)->connected = true;
-    fake_device(ADDRESS)->regs[0xD0] = 0x58;
+    bus.device(ADDRESS).connected = true;
+    bus.device(ADDRESS).regs[0xD0] = 0x58;
     assert_no_reading();
 }
 
@@ -135,8 +141,8 @@ static void test_rejects_impossible_readings(void)
 
 static void test_rejects_blank_calibration(void)
 {
-    fake_device(ADDRESS)->regs[0x8E] = 0; /* p1 divides the pressure formula */
-    fake_device(ADDRESS)->regs[0x8F] = 0;
+    bus.device(ADDRESS).regs[0x8E] = 0; /* p1 divides the pressure formula */
+    bus.device(ADDRESS).regs[0x8F] = 0;
     assert_no_reading();
 }
 
@@ -145,12 +151,12 @@ static void test_recovers_from_a_failure_at_any_step(void)
     unsigned steps;
 
     assert_reading(25080, 100653, 54997);
-    steps = fake_transfer_count();
+    steps = bus.transfer_count();
     TEST_ASSERT_TRUE(steps > 1U);
     for (unsigned step = 1; step <= steps; step++)
     {
         setUp();
-        fake_fail_transfer(step);
+        bus.fail_transfer(step);
         assert_no_reading();
         assert_reading(25080, 100653, 54997);
     }
@@ -159,13 +165,20 @@ static void test_recovers_from_a_failure_at_any_step(void)
 static void test_starts_again_after_a_replacement(void)
 {
     assert_reading(25080, 100653, 54997);
-    fake_device(ADDRESS)->connected = false;
+    bus.device(ADDRESS).connected = false;
     reading = Tt102Pt103Mt104::Reading{1, 2, 3};
     assert_no_reading();
-    fake_device(ADDRESS)->connected = true;
-    fake_device(ADDRESS)->regs[0x88] = 0x60; /* a different unit's calibration */
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    bus.device(ADDRESS).connected = true;
+    bus.device(ADDRESS).regs[0x88] = 0x60; /* a different unit's calibration */
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     TEST_ASSERT_TRUE(reading.tt102_millicelsius != 25080);
+}
+
+static void test_adds_its_reading_to_a_sample(void)
+{
+    Sample sample;
+    sensor->read_into(sample);
+    TEST_ASSERT_TRUE(sample.tt102_pt103_mt104.has_value());
 }
 
 int main(void)
@@ -183,5 +196,6 @@ int main(void)
     RUN_EXAMPLE(test_rejects_blank_calibration, __LINE__);
     RUN_EXAMPLE(test_recovers_from_a_failure_at_any_step, __LINE__);
     RUN_EXAMPLE(test_starts_again_after_a_replacement, __LINE__);
+    RUN_EXAMPLE(test_adds_its_reading_to_a_sample, __LINE__);
     return UnityEnd();
 }

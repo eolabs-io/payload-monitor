@@ -4,11 +4,17 @@
 #include <cstdint>
 #include <optional>
 
+#include "i2c_device.h"
+#include "sensor.h"
+#include "timer.h"
+
 /* TT-102 air temperature, PT-103 air pressure and MT-104 moisture / humidity:
  * the BME280 on SparkFun SEN-15440. */
-class Tt102Pt103Mt104
+class Tt102Pt103Mt104 final : public Sensor
 {
 public:
+    constexpr Tt102Pt103Mt104(I2cBus &bus, Timer &timer) : chip_(bus, 0x77), timer_(timer) {}
+
     struct Reading
     {
         int32_t tt102_millicelsius;
@@ -31,8 +37,14 @@ public:
     /* Starts the sensor if needed, then measures. Nothing if it does not answer or
      * the result is outside what it can measure; the next call starts it again. */
     std::optional<Reading> read();
+    void read_into(Sample &sample) override;
 
 private:
+    std::optional<Calibration> start();
+    std::optional<Reading> measure(const Calibration &calibration);
+
+    I2cDevice chip_;
+    Timer &timer_;
     std::optional<Calibration> calibration_; /* nothing until it is started */
 };
 

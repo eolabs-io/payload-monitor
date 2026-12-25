@@ -3,12 +3,10 @@
 #include <algorithm>
 
 #include "bytes.h"
-#include "i2c_device.h"
+#include "sample.h"
 
 namespace
 {
-constexpr I2cDevice chip{0x59};
-
 namespace reg
 {
 constexpr uint8_t id          = 0x5A; /* only while bank_low is selected */
@@ -41,7 +39,8 @@ constexpr uint32_t measurement_ms = 170; /* three at 50 ms, and 15 ms to settle 
 constexpr uint32_t poll_ms        = 10;
 constexpr int polls               = 10;
 
-constexpr size_t channel_count   = 18;
+using Channels                   = At109::Channels;
+constexpr size_t channel_count   = At109::Channels{}.size();
 constexpr uint8_t gain_step_down = 4; /* about 16 times less */
 constexpr int attempts           = 4;
 
@@ -49,81 +48,6 @@ constexpr int attempts           = 4;
  * It stops at 512x; the two above that vary by 30% between chips. */
 constexpr int32_t gain_ratio[] = {290, 705, 1530, 3140, 6105, 12302, 24752, 50000, 100000, 205000, 430000};
 constexpr uint8_t gain_max     = std::size(gain_ratio) - 1;
-
-using Channels = std::array<uint16_t, channel_count>;
-
-struct Measurement
-{
-    bool too_bright;
-    Channels channels;
-};
-
-bool is_the_right_chip()
-{
-    if (!chip.write(reg::bank, bank_low))
-    {
-        return false;
-    }
-    const auto found = chip.read_byte(reg::id);
-    return found && chip.write(reg::bank, bank_normal) && (found == id);
-}
-
-/* The other bits of this register are reserved and must keep their values. */
-bool select_all_channels()
-{
-    const auto value = chip.read_byte(reg::channels);
-
-    return value && chip.write(reg::channels, *value | channels_all);
-}
-
-/* Settings may only change while nothing is being measured. */
-bool set_up()
-{
-    constexpr std::array<uint8_t, 2> length = {(step_length - 1) & 0xFF, (step_length - 1) >> 8};
-
-    return is_the_right_chip() && chip.write(reg::enable, enable_nothing) && chip.write(reg::steps, steps - 1) &&
-           chip.write(reg::step_length, length) && select_all_channels();
-}
-
-bool wait_until_valid()
-{
-    delay_ms(measurement_ms);
-    for (int i = 0; i < polls; i++)
-    {
-        const auto status = chip.read_byte(reg::status);
-
-        if (!status)
-        {
-            return false;
-        }
-        if ((*status & status_valid) != 0)
-        {
-            return true;
-        }
-        delay_ms(poll_ms);
-    }
-    return false;
-}
-
-std::optional<Measurement> measure(uint8_t gain)
-{
-    if (!chip.write(reg::gain, gain) || !chip.write(reg::enable, enable_measure) || !wait_until_valid())
-    {
-        return std::nullopt;
-    }
-    /* One read, so that every channel is from the same measurement. */
-    const auto raw = chip.read<1 + (2 * channel_count)>(reg::data);
-    if (!raw || !chip.write(reg::enable, enable_nothing) || (((*raw)[0] & data_gain) != gain))
-    {
-        return std::nullopt;
-    }
-    Measurement result = {.too_bright = ((*raw)[0] & data_saturated) != 0, .channels = {}};
-    for (size_t i = 0; i < channel_count; i++)
-    {
-        result.channels[i] = little_u16(&(*raw)[1 + (2 * i)]);
-    }
-    return result;
-}
 
 /* The highest gain that keeps the brightest channel under half of full scale,
  * or the present gain if that channel is already above a quarter. */
@@ -163,6 +87,73 @@ At109::Reading convert(const Channels &channels, uint8_t gain)
 }
 } // namespace
 
+bool At109::is_the_right_chip()
+{
+    if (!chip_.write(reg::bank, bank_low))
+    {
+        return false;
+    }
+    const auto found = chip_.read_byte(reg::id);
+    return found && chip_.write(reg::bank, bank_normal) && (found == id);
+}
+
+/* The other bits of this register are reserved and must keep their values. */
+bool At109::select_all_channels()
+{
+    const auto value = chip_.read_byte(reg::channels);
+
+    return value && chip_.write(reg::channels, *value | channels_all);
+}
+
+/* Settings may only change while nothing is being measured. */
+bool At109::set_up()
+{
+    constexpr std::array<uint8_t, 2> length = {(step_length - 1) & 0xFF, (step_length - 1) >> 8};
+
+    return is_the_right_chip() && chip_.write(reg::enable, enable_nothing) && chip_.write(reg::steps, steps - 1) &&
+           chip_.write(reg::step_length, length) && select_all_channels();
+}
+
+bool At109::wait_until_valid()
+{
+    timer_.wait_ms(measurement_ms);
+    for (int i = 0; i < polls; i++)
+    {
+        const auto status = chip_.read_byte(reg::status);
+
+        if (!status)
+        {
+            return false;
+        }
+        if ((*status & status_valid) != 0)
+        {
+            return true;
+        }
+        timer_.wait_ms(poll_ms);
+    }
+    return false;
+}
+
+std::optional<At109::Measurement> At109::measure(uint8_t gain)
+{
+    if (!chip_.write(reg::gain, gain) || !chip_.write(reg::enable, enable_measure) || !wait_until_valid())
+    {
+        return std::nullopt;
+    }
+    /* One read, so that every channel is from the same measurement. */
+    const auto raw = chip_.read<1 + (2 * channel_count)>(reg::data);
+    if (!raw || !chip_.write(reg::enable, enable_nothing) || (((*raw)[0] & data_gain) != gain))
+    {
+        return std::nullopt;
+    }
+    Measurement result = {.too_bright = ((*raw)[0] & data_saturated) != 0, .channels = {}};
+    for (size_t i = 0; i < channel_count; i++)
+    {
+        result.channels[i] = little_u16(&(*raw)[1 + (2 * i)]);
+    }
+    return result;
+}
+
 std::optional<At109::Reading> At109::read()
 {
     std::optional<Reading> latest;
@@ -195,4 +186,9 @@ std::optional<At109::Reading> At109::read()
         }
     }
     return latest;
+}
+
+void At109::read_into(Sample &sample)
+{
+    sample.at109 = read();
 }

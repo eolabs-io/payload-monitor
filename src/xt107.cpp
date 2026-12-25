@@ -1,11 +1,9 @@
 #include "xt107.h"
 
-#include "i2c_device.h"
+#include "sample.h"
 
 namespace
 {
-constexpr I2cDevice chip{0x30};
-
 namespace reg
 {
 constexpr uint8_t out        = 0x00;
@@ -32,31 +30,6 @@ int32_t counts(const Raw &raw, unsigned axis)
     return (raw[2U * axis] << 10) | (raw[(2U * axis) + 1U] << 2) | low;
 }
 
-/* Measure after magnetising the sensor one way or the other. */
-std::optional<Vector3> measure(uint8_t polarity)
-{
-    if (!chip.write(reg::control_0, polarity))
-    {
-        return std::nullopt;
-    }
-    delay_ms(polarity_ms);
-    if (!chip.write(reg::control_0, command_start))
-    {
-        return std::nullopt;
-    }
-    delay_ms(measurement_ms);
-    if ((chip.read_byte(reg::status).value_or(0) & status_done) == 0)
-    {
-        return std::nullopt;
-    }
-    const auto raw = chip.read<7>(reg::out);
-    if (!raw)
-    {
-        return std::nullopt;
-    }
-    return Vector3{counts(*raw, 0), counts(*raw, 1), counts(*raw, 2)};
-}
-
 /* SET reads offset + field and RESET reads offset - field, so half the
  * difference is the field alone. One count is 6.25 nT. */
 int32_t field(int32_t set, int32_t reset)
@@ -65,9 +38,34 @@ int32_t field(int32_t set, int32_t reset)
 }
 } // namespace
 
+/* Measure after magnetising the sensor one way or the other. */
+std::optional<Vector3> Xt107::measure(uint8_t polarity)
+{
+    if (!chip_.write(reg::control_0, polarity))
+    {
+        return std::nullopt;
+    }
+    timer_.wait_ms(polarity_ms);
+    if (!chip_.write(reg::control_0, command_start))
+    {
+        return std::nullopt;
+    }
+    timer_.wait_ms(measurement_ms);
+    if ((chip_.read_byte(reg::status).value_or(0) & status_done) == 0)
+    {
+        return std::nullopt;
+    }
+    const auto raw = chip_.read<7>(reg::out);
+    if (!raw)
+    {
+        return std::nullopt;
+    }
+    return Vector3{counts(*raw, 0), counts(*raw, 1), counts(*raw, 2)};
+}
+
 std::optional<Vector3> Xt107::read()
 {
-    if (chip.read_byte(reg::product_id) != product_id)
+    if (chip_.read_byte(reg::product_id) != product_id)
     {
         return std::nullopt;
     }
@@ -82,4 +80,9 @@ std::optional<Vector3> Xt107::read()
         return std::nullopt;
     }
     return Vector3{field(set->x, reset->x), field(set->y, reset->y), field(set->z, reset->z)};
+}
+
+void Xt107::read_into(Sample &sample)
+{
+    sample.xt107_nanotesla = read();
 }

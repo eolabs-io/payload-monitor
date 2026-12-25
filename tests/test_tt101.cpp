@@ -1,26 +1,28 @@
-#include "fake_platform.h"
+#include "fake_hardware.h"
 #include "tt101.h"
 #include "take.h"
+#include "sample.h"
 extern "C" {
 #include "unity.h"
 }
 
 #define ADDRESS 0x48U
 
-static Tt101 sensor;
+static FakeI2cBus bus;
+static Tt101 sensor{bus};
 
 extern "C" void setUp(void)
 {
-    fake_reset();
-    fake_device(ADDRESS)->connected = true;
+    bus = {};
+    bus.device(ADDRESS).connected = true;
 }
 extern "C" void tearDown(void) {}
 
 static void assert_reading(int32_t expected, uint8_t high, uint8_t low)
 {
     int32_t millicelsius = 99999;
-    fake_device(ADDRESS)->regs[0] = high;
-    fake_device(ADDRESS)->regs[1] = low;
+    bus.device(ADDRESS).regs[0] = high;
+    bus.device(ADDRESS).regs[1] = low;
     TEST_ASSERT_TRUE(take(sensor, millicelsius));
     TEST_ASSERT_EQUAL_INT32(expected, millicelsius);
 }
@@ -56,9 +58,16 @@ static void test_ignores_the_four_unused_bits(void)
 static void test_reports_a_missing_sensor(void)
 {
     int32_t millicelsius = 123;
-    fake_device(ADDRESS)->connected = false;
+    bus.device(ADDRESS).connected = false;
     TEST_ASSERT_FALSE(take(sensor, millicelsius));
     TEST_ASSERT_EQUAL_INT32(123, millicelsius);
+}
+
+static void test_adds_its_reading_to_a_sample(void)
+{
+    Sample sample;
+    sensor.read_into(sample);
+    TEST_ASSERT_TRUE(sample.tt101_millicelsius.has_value());
 }
 
 int main(void)
@@ -69,5 +78,6 @@ int main(void)
     RUN_EXAMPLE(test_reads_the_extremes, __LINE__);
     RUN_EXAMPLE(test_ignores_the_four_unused_bits, __LINE__);
     RUN_EXAMPLE(test_reports_a_missing_sensor, __LINE__);
+    RUN_EXAMPLE(test_adds_its_reading_to_a_sample, __LINE__);
     return UnityEnd();
 }

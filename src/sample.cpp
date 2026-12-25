@@ -26,7 +26,7 @@ std::optional<int32_t> light(const Sample &sample)
 }
 } // namespace
 
-constexpr std::array<Column, 29> sample_columns = {{
+constexpr std::array<Sample::Column, 29> Sample::columns = {{
     {"TT-101_degC", 3, get<&Sample::tt101_millicelsius>},
     {"TT-102_degC", 3, get<&Sample::tt102_pt103_mt104, &Air::tt102_millicelsius>},
     {"PT-103_bar", pascals_as_bar, get<&Sample::tt102_pt103_mt104, &Air::pt103_pascals>},
@@ -72,7 +72,7 @@ consteval void write_header(Add add)
     };
 
     add_text("uptime_ms,utc_ms,utc_age_s");
-    for (const Column &column : sample_columns)
+    for (const Sample::Column &column : Sample::columns)
     {
         add(',');
         add_text(column.name);
@@ -94,7 +94,7 @@ constexpr auto header = [] {
 }();
 
 /* In two parts because the board's C library cannot print 64-bit numbers. */
-void append_utc_cells(SampleText &out, const std::optional<Sample::Utc> &utc)
+void add_utc_cells(Sample::Lines &out, const std::optional<Sample::Utc> &utc)
 {
     if (utc)
     {
@@ -108,7 +108,7 @@ void append_utc_cells(SampleText &out, const std::optional<Sample::Utc> &utc)
 }
 
 /* One line: the tag, then the reading or that there is none. */
-void report(SampleText &out, const char *tag, std::optional<int32_t> value, unsigned places, unsigned shown,
+void add_line(Sample::Lines &out, const char *tag, std::optional<int32_t> value, unsigned places, unsigned shown,
             const char *unit)
 {
     if (value)
@@ -121,7 +121,7 @@ void report(SampleText &out, const char *tag, std::optional<int32_t> value, unsi
     }
 }
 
-void report(SampleText &out, const char *tag, std::optional<Vector3> value, unsigned shown, const char *unit)
+void add_line(Sample::Lines &out, const char *tag, std::optional<Vector3> value, unsigned shown, const char *unit)
 {
     if (value)
     {
@@ -134,7 +134,7 @@ void report(SampleText &out, const char *tag, std::optional<Vector3> value, unsi
     }
 }
 
-void report_time(SampleText &out, const std::optional<Sample::Utc> &utc)
+void add_time(Sample::Lines &out, const std::optional<Sample::Utc> &utc)
 {
     if (!utc)
     {
@@ -149,20 +149,20 @@ void report_time(SampleText &out, const std::optional<Sample::Utc> &utc)
 }
 } // namespace
 
-const char *sample_csv_header()
+const char *Sample::csv_header()
 {
     return header.data();
 }
 
-SampleText sample_to_csv(const Sample &sample)
+Sample::Lines Sample::csv_row() const
 {
-    SampleText out;
+    Lines out;
 
-    out.append("%lu", static_cast<unsigned long>(static_cast<uint32_t>(sample.uptime_ms)));
-    append_utc_cells(out, sample.utc);
-    for (const Column &column : sample_columns)
+    out.append("%lu", static_cast<unsigned long>(static_cast<uint32_t>(uptime_ms)));
+    add_utc_cells(out, utc);
+    for (const Column &column : columns)
     {
-        const auto value = column.value(sample);
+        const auto value = column.value(*this);
 
         out.append(",%s", value ? format_decimal(*value, column.places, column.places).c_str() : "");
     }
@@ -170,22 +170,22 @@ SampleText sample_to_csv(const Sample &sample)
     return out;
 }
 
-SampleText sample_to_report(const Sample &sample)
+Sample::Lines Sample::report() const
 {
-    const auto &motion = sample.vt105_st106;
-    SampleText out;
+    const auto &motion = vt105_st106;
+    Lines out;
 
-    report_time(out, sample.utc);
-    report(out, "TT-101", sample.tt101_millicelsius, 3, 1, " degC");
-    report(out, "TT-102", get<&Sample::tt102_pt103_mt104, &Air::tt102_millicelsius>(sample), 3, 1, " degC");
-    report(out, "PT-103", get<&Sample::tt102_pt103_mt104, &Air::pt103_pascals>(sample), pascals_as_bar, 4, " bar");
-    report(out, "MT-104", get<&Sample::tt102_pt103_mt104, &Air::mt104_millipercent>(sample), 3, 1, " %RH");
-    report(out, "VT-105", motion ? std::optional(motion->vt105_mm_per_s2) : std::nullopt, 2, " m/s2");
-    report(out, "ST-106", motion ? std::optional(motion->st106_mdps) : std::nullopt, 1, " deg/s");
-    report(out, "XT-107", sample.xt107_nanotesla, 1, " uT");
-    report(out, "AT-109", light<At109::clear>(sample), 2, 1, " counts (clear)");
-    report(out, "ET-110", get<&Sample::et110_it111_jt112, &Power::et110_millivolts>(sample), 3, 3, " V");
-    report(out, "IT-111", get<&Sample::et110_it111_jt112, &Power::it111_microamps>(sample), 6, 4, " A");
-    report(out, "JT-112", get<&Sample::et110_it111_jt112, &Power::jt112_microwatts>(sample), 6, 3, " W");
+    add_time(out, utc);
+    add_line(out, "TT-101", tt101_millicelsius, 3, 1, " degC");
+    add_line(out, "TT-102", get<&Sample::tt102_pt103_mt104, &Air::tt102_millicelsius>(*this), 3, 1, " degC");
+    add_line(out, "PT-103", get<&Sample::tt102_pt103_mt104, &Air::pt103_pascals>(*this), pascals_as_bar, 4, " bar");
+    add_line(out, "MT-104", get<&Sample::tt102_pt103_mt104, &Air::mt104_millipercent>(*this), 3, 1, " %RH");
+    add_line(out, "VT-105", motion ? std::optional(motion->vt105_mm_per_s2) : std::nullopt, 2, " m/s2");
+    add_line(out, "ST-106", motion ? std::optional(motion->st106_mdps) : std::nullopt, 1, " deg/s");
+    add_line(out, "XT-107", xt107_nanotesla, 1, " uT");
+    add_line(out, "AT-109", light<At109::clear>(*this), 2, 1, " counts (clear)");
+    add_line(out, "ET-110", get<&Sample::et110_it111_jt112, &Power::et110_millivolts>(*this), 3, 3, " V");
+    add_line(out, "IT-111", get<&Sample::et110_it111_jt112, &Power::it111_microamps>(*this), 6, 4, " A");
+    add_line(out, "JT-112", get<&Sample::et110_it111_jt112, &Power::jt112_microwatts>(*this), 6, 3, " W");
     return out;
 }

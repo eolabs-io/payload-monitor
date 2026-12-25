@@ -4,22 +4,22 @@
 #include <array>
 #include <optional>
 
-#include "platform.h"
+#include "i2c_bus.h"
 
-/* One chip on the I2C bus, spoken to through its numbered registers. */
+/* One chip on an I2C bus, spoken to through its numbered registers. */
 class I2cDevice
 {
 public:
-    constexpr explicit I2cDevice(uint8_t address) : address_(address) {}
+    constexpr I2cDevice(I2cBus &bus, uint8_t address) : bus_(bus), address_(address) {}
 
     /* Each write returns false, and each read nothing, if it does not answer. */
-    bool write(uint8_t reg, uint8_t value) const { return i2c_write(address_, reg, &value, 1U); }
+    bool write(uint8_t reg, uint8_t value) const { return bus_.write(address_, reg, &value, 1); }
 
     template <size_t Size>
     bool write(uint8_t reg, const std::array<uint8_t, Size> &data) const
     {
-        static_assert(Size <= i2c_write_max);
-        return i2c_write(address_, reg, data.data(), Size);
+        static_assert(Size <= I2cBus::write_max);
+        return bus_.write(address_, reg, data.data(), Size);
     }
 
     template <size_t Size>
@@ -27,7 +27,7 @@ public:
     {
         std::array<uint8_t, Size> data;
 
-        if (!i2c_read(address_, reg, data.data(), Size))
+        if (!bus_.read(address_, reg, data.data(), Size))
         {
             return std::nullopt;
         }
@@ -42,6 +42,7 @@ public:
     }
 
 private:
+    I2cBus &bus_;
     uint8_t address_;
 };
 

@@ -21,17 +21,17 @@ static const Sample full = {
 };
 static const Sample empty = {.uptime_ms = 5};
 
-static SampleText shown;
+static Sample::Lines shown;
 
 static const char *csv(const Sample *sample)
 {
-    shown = sample_to_csv(*sample);
+    shown = sample->csv_row();
     return shown.c_str();
 }
 
 static const char *report(const Sample *sample)
 {
-    shown = sample_to_report(*sample);
+    shown = sample->report();
     return shown.c_str();
 }
 
@@ -60,8 +60,8 @@ static void test_csv_leaves_missing_readings_empty(void)
 
 static void test_csv_rows_line_up_with_the_header(void)
 {
-    TEST_ASSERT_EQUAL_INT32(count(sample_csv_header(), ','), count(csv(&full), ','));
-    TEST_ASSERT_EQUAL_INT32(count(sample_csv_header(), ','), count(csv(&empty), ','));
+    TEST_ASSERT_EQUAL_INT32(count(Sample::csv_header(), ','), count(csv(&full), ','));
+    TEST_ASSERT_EQUAL_INT32(count(Sample::csv_header(), ','), count(csv(&empty), ','));
 }
 
 static void test_report_shows_every_reading(void)
@@ -131,7 +131,7 @@ static void test_the_legend_explains_every_logged_tag(void)
     TEST_ASSERT_TRUE(file != NULL);
     legend[fread(legend, 1, sizeof legend - 1U, file)] = '\0';
     (void)fclose(file);
-    for (const char *dash = strchr(sample_csv_header(), '-'); dash != NULL; dash = strchr(dash + 1, '-'))
+    for (const char *dash = strchr(Sample::csv_header(), '-'); dash != NULL; dash = strchr(dash + 1, '-'))
     {
         memcpy(&tag[3], dash - 2, 6);
         TEST_ASSERT_TRUE(strstr(legend, tag) != NULL);

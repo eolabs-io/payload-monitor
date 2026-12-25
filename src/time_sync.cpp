@@ -1,28 +1,32 @@
 #include "time_sync.h"
 
-static bool ask()
+std::optional<TimeSync::Result> TimeSync::ask_over(Connection &connection)
 {
-    for (int tries = 0; tries < time_sync_tries; tries++)
+    if (!connection.use())
     {
-        if (network_ask_time())
+        return std::nullopt;
+    }
+    for (int i = 0; i < tries; i++)
+    {
+        if (const auto clock = server_.ask())
         {
-            return true;
+            return Result{*clock, connection.link()};
         }
     }
-    return false;
+    return std::nullopt;
 }
 
-NetworkLink time_sync()
+std::optional<TimeSync::Result> TimeSync::sync()
 {
-    if (network_use_wired() && ask())
+    if (const auto result = ask_over(preferred_))
     {
-        network_leave_wifi();
-        return NetworkLink::wired;
+        backup_.leave();
+        return result;
     }
-    if (network_use_wifi() && ask())
+    const auto result = ask_over(backup_);
+    if (!result)
     {
-        return NetworkLink::wifi;
+        backup_.leave(); /* so that the next attempt joins afresh */
     }
-    network_leave_wifi(); /* so that the next attempt joins afresh */
-    return NetworkLink::none;
+    return result;
 }

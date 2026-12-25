@@ -18,11 +18,17 @@ include(${board}/board_files.cmake)
 
 mcux_add_source(
     SOURCES main.cpp
+            board_i2c_bus.cpp
+            board_timer.cpp
             fault.cpp
+            ip_connection.cpp
             network.cpp
-            network_time.cpp
-            platform.cpp
-            wired_port.cpp
+            ntp_server.cpp
+            recorder.cpp
+            starfall.cpp
+            time_keeper.cpp
+            wifi_connection.cpp
+            wired_connection.cpp
             src/at109.cpp
             src/control.cpp
             src/et110_it111_jt112.cpp
@@ -30,6 +36,7 @@ mcux_add_source(
             src/ntp.cpp
             src/sample.cpp
             src/sample_queue.cpp
+            src/station.cpp
             src/system_status.cpp
             src/time_sync.cpp
             src/tt101.cpp

@@ -53,9 +53,9 @@ static void expect_rejected(const char *command)
     TEST_ASSERT_TRUE(result("c1") != NULL);
     TEST_ASSERT_TRUE(result("c1")->rejected);
     TEST_ASSERT_FALSE(result("c1")->reported);
-    TEST_ASSERT_EQUAL_INT32(1, control.settings.sample_interval_s);
-    TEST_ASSERT_EQUAL_INT32(10, control.settings.send_interval_s);
-    TEST_ASSERT_FALSE(control.settings.sample_now);
+    TEST_ASSERT_EQUAL_INT32(1, control.settings().sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(10, control.settings().send_interval_s);
+    TEST_ASSERT_FALSE(control.settings().sample_now);
 }
 
 static void expect_ignored(const char *json)
@@ -66,21 +66,21 @@ static void expect_ignored(const char *json)
     {
         TEST_ASSERT_EQUAL_STRING("", control.result(i).id);
     }
-    TEST_ASSERT_EQUAL_INT32(1, control.settings.sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(1, control.settings().sample_interval_s);
 }
 
 static void test_starts_with_the_default_settings(void)
 {
-    TEST_ASSERT_EQUAL_INT32(1, control.settings.sample_interval_s);
-    TEST_ASSERT_EQUAL_INT32(10, control.settings.send_interval_s);
-    TEST_ASSERT_FALSE(control.settings.sample_now);
+    TEST_ASSERT_EQUAL_INT32(1, control.settings().sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(10, control.settings().send_interval_s);
+    TEST_ASSERT_FALSE(control.settings().sample_now);
 }
 
 static void test_changes_the_intervals(void)
 {
     handle("[{\"id\":\"c1\",\"set_sample_interval_s\":10},{\"id\":\"c2\",\"set_send_interval_s\":60}]");
-    TEST_ASSERT_EQUAL_INT32(10, control.settings.sample_interval_s);
-    TEST_ASSERT_EQUAL_INT32(60, control.settings.send_interval_s);
+    TEST_ASSERT_EQUAL_INT32(10, control.settings().sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(60, control.settings().send_interval_s);
     expect_done("c1");
     expect_done("c2");
 }
@@ -88,22 +88,30 @@ static void test_changes_the_intervals(void)
 static void test_one_command_can_do_several_things(void)
 {
     handle("[{\"id\":\"c1\",\"set_sample_interval_s\":2,\"set_send_interval_s\":3,\"sample_now\":true}]");
-    TEST_ASSERT_EQUAL_INT32(2, control.settings.sample_interval_s);
-    TEST_ASSERT_EQUAL_INT32(3, control.settings.send_interval_s);
-    TEST_ASSERT_TRUE(control.settings.sample_now);
+    TEST_ASSERT_EQUAL_INT32(2, control.settings().sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(3, control.settings().send_interval_s);
+    TEST_ASSERT_TRUE(control.settings().sample_now);
 }
 
 static void test_accepts_the_whole_range(void)
 {
     handle("[{\"id\":\"c1\",\"set_sample_interval_s\":3600,\"set_send_interval_s\":1}]");
-    TEST_ASSERT_EQUAL_INT32(3600, control.settings.sample_interval_s);
-    TEST_ASSERT_EQUAL_INT32(1, control.settings.send_interval_s);
+    TEST_ASSERT_EQUAL_INT32(3600, control.settings().sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(1, control.settings().send_interval_s);
+}
+
+static void test_a_request_for_a_reading_is_taken_once(void)
+{
+    TEST_ASSERT_FALSE(control.take_sample_request());
+    handle("[{\"id\":\"c1\",\"sample_now\":true}]");
+    TEST_ASSERT_TRUE(control.take_sample_request());
+    TEST_ASSERT_FALSE(control.take_sample_request());
 }
 
 static void test_a_later_command_does_not_cancel_a_waiting_reading(void)
 {
     handle("[{\"id\":\"c1\",\"sample_now\":true},{\"id\":\"c2\",\"set_sample_interval_s\":5}]");
-    TEST_ASSERT_TRUE(control.settings.sample_now);
+    TEST_ASSERT_TRUE(control.settings().sample_now);
 }
 
 static void test_rejects_bad_values(void)
@@ -155,9 +163,9 @@ static void test_a_repeated_command_is_not_carried_out_again(void)
     handle("[{\"id\":\"c1\",\"set_sample_interval_s\":5}]");
     control.results_delivered();
     TEST_ASSERT_TRUE(result("c1")->reported);
-    control.settings.sample_interval_s = 7;
+    handle("[{\"id\":\"c2\",\"set_sample_interval_s\":7}]");
     handle("[{\"id\":\"c1\",\"set_sample_interval_s\":5}]");
-    TEST_ASSERT_EQUAL_INT32(7, control.settings.sample_interval_s);
+    TEST_ASSERT_EQUAL_INT32(7, control.settings().sample_interval_s);
     expect_done("c1"); /* to be reported again */
 }
 
@@ -191,6 +199,7 @@ int main(void)
     RUN_EXAMPLE(test_changes_the_intervals, __LINE__);
     RUN_EXAMPLE(test_one_command_can_do_several_things, __LINE__);
     RUN_EXAMPLE(test_accepts_the_whole_range, __LINE__);
+    RUN_EXAMPLE(test_a_request_for_a_reading_is_taken_once, __LINE__);
     RUN_EXAMPLE(test_a_later_command_does_not_cancel_a_waiting_reading, __LINE__);
     RUN_EXAMPLE(test_rejects_bad_values, __LINE__);
     RUN_EXAMPLE(test_rejects_what_it_does_not_know, __LINE__);

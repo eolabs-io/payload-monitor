@@ -82,9 +82,9 @@ static void test_everything_wrong_at_once_fits(void)
 
 static void test_names_the_network(void)
 {
-    TEST_ASSERT_EQUAL_STRING("none", network_link_name(NetworkLink::none));
-    TEST_ASSERT_EQUAL_STRING("wired", network_link_name(NetworkLink::wired));
-    TEST_ASSERT_EQUAL_STRING("wifi", network_link_name(NetworkLink::wifi));
+    TEST_ASSERT_EQUAL_STRING("none", SystemStatus{.network = NetworkLink::none}.network_name());
+    TEST_ASSERT_EQUAL_STRING("wired", SystemStatus{.network = NetworkLink::wired}.network_name());
+    TEST_ASSERT_EQUAL_STRING("wifi", SystemStatus{.network = NetworkLink::wifi}.network_name());
 }
 
 int main(void)

@@ -1,9 +1,12 @@
 #include "at109.h"
-#include "fake_platform.h"
+#include "fake_hardware.h"
 #include "take.h"
+#include "sample.h"
 extern "C" {
 #include "unity.h"
 }
+
+#include <optional>
 
 #include <string.h>
 
@@ -19,7 +22,9 @@ static int overload_from; /* gain that overloads the analog side, even below ful
 static bool stale;      /* still showing data from another gain */
 static int measurements;
 static int highest_gain;
-static At109 sensor;
+static FakeI2cBus bus;
+static FakeTimer timer;
+static std::optional<At109> sensor;
 static At109::Reading reading;
 
 static void measure(uint8_t *regs)
@@ -48,7 +53,7 @@ static void measure(uint8_t *regs)
 
 static void react(uint8_t reg, const uint8_t *data, size_t size)
 {
-    uint8_t *regs = fake_device(ADDRESS)->regs;
+    uint8_t *regs = bus.device(ADDRESS).regs;
 
     /* The part number is only visible in the other register bank. */
     regs[0x5A] = (regs[0xBF] == 0x10U) ? 0x81U : 0U;
@@ -62,16 +67,17 @@ static void react(uint8_t reg, const uint8_t *data, size_t size)
 
 extern "C" void setUp(void)
 {
-    fake_reset();
-    fake_device(ADDRESS)->connected = true;
-    fake_device(ADDRESS)->on_write = react;
+    bus = {};
+    timer = {};
+    bus.device(ADDRESS).connected = true;
+    bus.device(ADDRESS).on_write = react;
     for (int i = 0; i < CHANNELS; i++) { light[i] = 1000 + (100 * i); }
     finishes = true;
     overload_from = 99;
     stale = false;
     measurements = 0;
     highest_gain = 0;
-    sensor = At109{};
+    sensor.emplace(bus, timer);
     reading = {};
     reading.centicounts[0] = 5;
 }
@@ -89,7 +95,7 @@ static void expect_the_light(double tolerance)
 {
     static const int channel[] = {12, 6, 0, 7, 8, 15, 1, 2, 9, 13, 14, 3};
 
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     for (int band = 0; band < 12; band++)
     {
         expect_near(light[channel[band]], reading.centicounts[band], tolerance);
@@ -120,26 +126,26 @@ static void test_reads_light_from_dim_to_bright_on_one_scale(void)
 
 static void test_steady_light_needs_one_measurement(void)
 {
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     measurements = 0;
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(1, measurements);
 }
 
 static void test_waits_for_the_measurement_then_stops_it(void)
 {
-    sensor = At109{8};
+    sensor.emplace(bus, timer, 8);
     light[17] = 9000;
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(1, measurements);
-    TEST_ASSERT_TRUE(fake_elapsed_ms() >= 166U); /* three at 50 ms, and 15 to settle */
-    TEST_ASSERT_EQUAL_INT32(0, fake_device(ADDRESS)->regs[0x80]);
+    TEST_ASSERT_TRUE(timer.elapsed_ms() >= 166U); /* three at 50 ms, and 15 to settle */
+    TEST_ASSERT_EQUAL_INT32(0, bus.device(ADDRESS).regs[0x80]);
 }
 
 static void test_darkness_is_a_reading(void)
 {
     memset(light, 0, sizeof light);
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(0, reading.centicounts[0]);
     TEST_ASSERT_EQUAL_INT32(0, reading.centicounts[At109::clear]);
     TEST_ASSERT_EQUAL_INT32(10, highest_gain); /* 512x; above that gain varies too much */
@@ -147,7 +153,7 @@ static void test_darkness_is_a_reading(void)
 
 static void expect_no_reading(void)
 {
-    TEST_ASSERT_FALSE(take(sensor, reading));
+    TEST_ASSERT_FALSE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(5, reading.centicounts[0]);
 }
 
@@ -161,7 +167,7 @@ static void test_too_much_light_is_not_a_reading(void)
 static void test_believes_the_chip_when_it_says_it_is_overloaded(void)
 {
     overload_from = 0;
-    sensor = At109{10};
+    sensor.emplace(bus, timer, 10);
     expect_no_reading();
     TEST_ASSERT_EQUAL_INT32(4, measurements); /* gains 10, 6, 2 and 0 */
 }
@@ -169,7 +175,7 @@ static void test_believes_the_chip_when_it_says_it_is_overloaded(void)
 static void test_keeps_a_rough_reading_if_no_finer_one_works(void)
 {
     overload_from = 1;
-    TEST_ASSERT_TRUE(take(sensor, reading));
+    TEST_ASSERT_TRUE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(4, measurements); /* gains 0, 10, 6 and 2 */
     expect_near(light[4] + light[5], reading.centicounts[At109::clear], 0.1);
 }
@@ -178,7 +184,7 @@ static void test_reports_a_measurement_that_never_finishes(void)
 {
     finishes = false;
     expect_no_reading();
-    TEST_ASSERT_TRUE(fake_elapsed_ms() < 400U);
+    TEST_ASSERT_TRUE(timer.elapsed_ms() < 400U);
 }
 
 static void test_refuses_data_from_another_gain(void)
@@ -189,26 +195,33 @@ static void test_refuses_data_from_another_gain(void)
 
 static void test_rejects_a_different_chip(void)
 {
-    fake_device(ADDRESS)->on_write = NULL;
-    fake_device(ADDRESS)->regs[0x5A] = 0x80;
+    bus.device(ADDRESS).on_write = NULL;
+    bus.device(ADDRESS).regs[0x5A] = 0x80;
     expect_no_reading();
-    TEST_ASSERT_EQUAL_INT32(3, fake_transfer_count()); /* went no further */
+    TEST_ASSERT_EQUAL_INT32(3, bus.transfer_count()); /* went no further */
 }
 
 static void test_recovers_from_a_failure_at_any_step(void)
 {
     unsigned steps;
 
-    TEST_ASSERT_TRUE(take(sensor, reading));
-    steps = fake_transfer_count();
+    TEST_ASSERT_TRUE(take(*sensor, reading));
+    steps = bus.transfer_count();
     TEST_ASSERT_TRUE(steps > 1U);
     for (unsigned step = 1; step <= steps; step++)
     {
         setUp();
-        fake_fail_transfer(step);
+        bus.fail_transfer(step);
         expect_no_reading();
         expect_the_light(0.003);
     }
+}
+
+static void test_adds_its_reading_to_a_sample(void)
+{
+    Sample sample;
+    sensor->read_into(sample);
+    TEST_ASSERT_TRUE(sample.at109.has_value());
 }
 
 int main(void)
@@ -226,5 +239,6 @@ int main(void)
     RUN_EXAMPLE(test_refuses_data_from_another_gain, __LINE__);
     RUN_EXAMPLE(test_rejects_a_different_chip, __LINE__);
     RUN_EXAMPLE(test_recovers_from_a_failure_at_any_step, __LINE__);
+    RUN_EXAMPLE(test_adds_its_reading_to_a_sample, __LINE__);
     return UnityEnd();
 }

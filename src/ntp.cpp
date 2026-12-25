@@ -38,31 +38,31 @@ int64_t unix_ms(uint64_t time)
     }
     return ((seconds - seconds_1900_to_1970) * 1000) + static_cast<int64_t>((fraction * 1000) >> 32);
 }
+} // namespace
 
-bool is_trusted(std::span<const uint8_t> reply, uint64_t id)
+bool NtpQuery::trusts(std::span<const uint8_t> reply) const
 {
     return (reply.size() == NtpPacket{}.size()) && ((reply[mode_at] & mode_mask) == mode_server) &&
            ((reply[mode_at] & leap_mask) != leap_not_synced) && (reply[stratum_at] != 0) &&
-           (reply[stratum_at] < stratum_not_synced) && (get64(reply, id_at) == id);
+           (reply[stratum_at] < stratum_not_synced) && (get64(reply, id_at) == id_);
 }
-} // namespace
 
-NtpPacket ntp_request(uint64_t id)
+NtpPacket NtpQuery::request() const
 {
     NtpPacket packet = {};
 
     packet[mode_at] = client_version_4;
     for (size_t i = 0; i < 8; i++)
     {
-        packet[sent_at + i] = static_cast<uint8_t>(id >> (56 - (8 * i)));
+        packet[sent_at + i] = static_cast<uint8_t>(id_ >> (56 - (8 * i)));
     }
     return packet;
 }
 
-std::optional<UtcClock> ntp_read_reply(std::span<const uint8_t> reply, uint64_t id, int64_t sent_ms,
-                                       int64_t received_ms)
+std::optional<UtcClock> NtpQuery::read_reply(std::span<const uint8_t> reply, int64_t sent_ms,
+                                             int64_t received_ms) const
 {
-    if (!is_trusted(reply, id))
+    if (!trusts(reply))
     {
         return std::nullopt;
     }
@@ -71,7 +71,7 @@ std::optional<UtcClock> ntp_read_reply(std::span<const uint8_t> reply, uint64_t 
     const int64_t round_trip      = (received_ms - sent_ms) - (server_sent - server_received);
 
     /* Rounding to milliseconds can make a very fast round trip look like -1. */
-    if ((server_sent < server_received) || (round_trip < -1) || (round_trip > ntp_max_round_trip_ms))
+    if ((server_sent < server_received) || (round_trip < -1) || (round_trip > max_round_trip_ms))
     {
         return std::nullopt;
     }

@@ -15,6 +15,18 @@
 /* One round of readings. A sensor that did not answer has none. */
 struct Sample
 {
+    /* One recorded value: its name, how many of its last digits are decimals, and
+     * how to get it from a sample. */
+    struct Column
+    {
+        const char *name;
+        unsigned places;
+        std::optional<int32_t> (*value)(const Sample &);
+    };
+
+    /* Every value we record, in order. Tags are explained in TAGS.md. */
+    static const std::array<Column, 29> columns;
+
     struct Utc
     {
         int64_t ms;     /* since 1970 */
@@ -29,29 +41,17 @@ struct Sample
     std::optional<Vector3> xt107_nanotesla;
     std::optional<At109::Reading> at109;
     std::optional<Et110It111Jt112::Reading> et110_it111_jt112;
+
+    using Lines = Text<512>;
+
+    /* The first row of the log file. */
+    static const char *csv_header();
+
+    /* One row for the log file; missing readings are empty cells. */
+    Lines csv_row() const;
+
+    /* A few lines for a person reading the console. */
+    Lines report() const;
 };
-
-/* One recorded value: its name, how many of its last digits are decimals, and
- * how to get it from a sample. */
-struct Column
-{
-    const char *name;
-    unsigned places;
-    std::optional<int32_t> (*value)(const Sample &);
-};
-
-/* Every value we record, in order. Tags are explained in TAGS.md. */
-extern const std::array<Column, 29> sample_columns;
-
-using SampleText = Text<512>;
-
-/* The first row of the log file. */
-const char *sample_csv_header();
-
-/* One row for the log file; missing readings are empty cells. */
-SampleText sample_to_csv(const Sample &sample);
-
-/* A few lines for a person reading the console. */
-SampleText sample_to_report(const Sample &sample);
 
 #endif

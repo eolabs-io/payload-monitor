@@ -12,4 +12,9 @@ extern "C" {
 }
 #include "wm_net.h"
 
+/* lwIP makes these names macros, which breaks any class with such a member. */
+#include "lwip/sockets.h"
+#undef read
+#undef write
+
 #endif

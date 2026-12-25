@@ -82,9 +82,9 @@ SystemStatus::ProblemsText SystemStatus::problem_names(const char *quote, const 
     return out;
 }
 
-const char *network_link_name(NetworkLink link)
+const char *SystemStatus::network_name() const
 {
     constexpr const char *names[] = {"none", "wired", "wifi"};
 
-    return names[static_cast<size_t>(link)];
+    return names[static_cast<size_t>(network)];
 }

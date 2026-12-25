@@ -89,9 +89,9 @@ void Control::handle_one(const cJSON *command)
     Result *result = find_result(id);
     if (result == nullptr)
     {
-        const auto changed = carry_out(settings, command);
+        const auto changed = carry_out(settings_, command);
 
-        settings     = changed.value_or(settings);
+        settings_    = changed.value_or(settings_);
         result       = &results_[next_result_];
         next_result_ = (next_result_ + 1) % remembered;
         *result      = Result{.rejected = !changed};

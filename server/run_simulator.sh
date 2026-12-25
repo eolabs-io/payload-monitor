@@ -7,7 +7,7 @@ app=$(cd "$(dirname "$0")/.." && pwd)
 cjson="$MCUXSDK/middleware/cjson"
 mkdir -p "$app/build-simulator"
 cc -std=c99 -w -DCJSON_NESTING_LIMIT=8 -c "$cjson/cJSON.c" -o "$app/build-simulator/cJSON.o"
-$cxx -I"$app/src" -I"$cjson" "$app"/src/*.cpp "$app/tests/fake_platform.cpp" "$app/server/simulated_board.cpp" \
+$cxx -I"$app/src" -I"$cjson" "$app"/src/*.cpp "$app/server/simulated_board.cpp" \
     "$app/build-simulator/cJSON.o" -o "$app/build-simulator/simulated_board"
 set -a
 . "$app/server/keys.env"

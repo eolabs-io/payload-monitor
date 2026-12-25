@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdint>
+#include <utility>
 
 #include "cJSON.h"
 
@@ -11,7 +12,7 @@ struct Settings
 {
     uint32_t sample_interval_s = 1;
     uint32_t send_interval_s   = 10;
-    bool sample_now            = false; /* whoever takes the reading clears this */
+    bool sample_now            = false; /* until someone takes the request */
 };
 
 /* Carries out commands from the server; docs/api.md describes them. */
@@ -38,12 +39,17 @@ public:
     /* The results of the last commands: result(0) is the oldest. */
     const Result &result(size_t age) const { return results_[(next_result_ + age) % remembered]; }
 
-    Settings settings;
+    const Settings &settings() const { return settings_; }
+
+    /* Whether the server wants a reading now. Asking again returns false until
+     * it sends another command. */
+    bool take_sample_request() { return std::exchange(settings_.sample_now, false); }
 
 private:
     void handle_one(const cJSON *command);
     Result *find_result(const char *id);
 
+    Settings settings_;
     size_t next_result_ = 0;
     std::array<Result, remembered> results_;
 };

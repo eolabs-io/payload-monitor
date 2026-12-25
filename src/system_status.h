@@ -3,7 +3,7 @@
 
 #include <array>
 
-#include "network.h"
+#include "connection.h"
 #include "sample.h"
 
 /* The state of the whole board after one round of readings. */
@@ -23,11 +23,12 @@ struct SystemStatus
     /* "ok", or "degraded" if there is any problem. */
     const char *state() const;
 
+    /* "wired", "wifi" or "none". */
+    const char *network_name() const;
+
     /* The names of the problems, each between two `quote`s, with `separator`
      * between them. */
     ProblemsText problem_names(const char *quote, const char *separator) const;
 };
-
-const char *network_link_name(NetworkLink link);
 
 #endif

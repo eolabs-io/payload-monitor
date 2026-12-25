@@ -3,12 +3,10 @@
 #include <algorithm>
 
 #include "bytes.h"
-#include "i2c_device.h"
+#include "sample.h"
 
 namespace
 {
-constexpr I2cDevice chip{0x6B};
-
 namespace reg
 {
 constexpr uint8_t who_am_i = 0x0F;
@@ -35,17 +33,6 @@ constexpr Setting settings[] = {
     {reg::ctrl2_g, 0x44},  /* gyroscope: 104 Hz, +/-500 degrees/s */
 };
 
-bool start()
-{
-    if ((chip.read_byte(reg::who_am_i) != who_am_i) ||
-        !std::ranges::all_of(settings, [](Setting s) { return chip.write(s.reg, s.value); }))
-    {
-        return false;
-    }
-    delay_ms(startup_ms);
-    return true;
-}
-
 /* Scale three raw counts by numerator / denominator. */
 Vector3 scale(const uint8_t *raw, int32_t numerator, int32_t denominator)
 {
@@ -55,10 +42,22 @@ Vector3 scale(const uint8_t *raw, int32_t numerator, int32_t denominator)
         .z = (little_i16(&raw[4]) * numerator) / denominator,
     };
 }
+} // namespace
 
-std::optional<Vt105St106::Reading> measure()
+bool Vt105St106::start()
 {
-    const auto raw = chip.read<12>(reg::out);
+    if ((chip_.read_byte(reg::who_am_i) != who_am_i) ||
+        !std::ranges::all_of(settings, [this](Setting s) { return chip_.write(s.reg, s.value); }))
+    {
+        return false;
+    }
+    timer_.wait_ms(startup_ms);
+    return true;
+}
+
+std::optional<Vt105St106::Reading> Vt105St106::measure()
+{
+    const auto raw = chip_.read<12>(reg::out);
 
     if (!raw)
     {
@@ -69,7 +68,6 @@ std::optional<Vt105St106::Reading> measure()
         .st106_mdps      = scale(&(*raw)[0], 35, 2),        /* 17.5 mdps per count */
     };
 }
-} // namespace
 
 std::optional<Vt105St106::Reading> Vt105St106::read()
 {
@@ -77,4 +75,9 @@ std::optional<Vt105St106::Reading> Vt105St106::read()
 
     started_ = reading.has_value();
     return reading;
+}
+
+void Vt105St106::read_into(Sample &sample)
+{
+    sample.vt105_st106 = read();
 }
