@@ -18,6 +18,7 @@ include(${board}/board_files.cmake)
 
 mcux_add_source(
     SOURCES main.c
+            fault.c
             network.c
             network_time.c
             platform.c

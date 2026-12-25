@@ -4,7 +4,7 @@ Firmware for the NXP FRDM-RW612. See `README.md` for layout and build steps.
 
 ## Scope of ub-mode
 
-- **Applies to** code we write here: `main.c`, `platform.c`, `network.c`,
+- **Applies to** code we write here: `main.c`, `fault.c`, `platform.c`, `network.c`,
   `network_time.c`, `wired_port.c`, `config/`, `src/`, `tests/`, the scripts, and any modules we add.
 - **SDK is read-only.** Never edit, refactor or run the ub-mode tools on
   `../mcuxsdk-26.12`. It is NXP's code, pinned to v26.12.00. Work around SDK bugs

@@ -70,9 +70,15 @@ Readings are kept in `server/starfall.db` (SQLite). The server uses plain HTTP
 and answers only this computer. Before it goes on the internet it needs HTTPS in
 front of it, or anyone on the way could read the keys.
 
+## Red light
+
+If FreeRTOS cannot start, or fails later, the board stops and blinks its red
+light twice a second until it is reset. The console says where it failed.
+
 ## Layout
 
 - `main.c`: hardware start-up and the main loop
+- `fault.c`: what the board does if FreeRTOS fails
 - `platform.c`: I2C and delays, using the NXP SDK
 - `network.c`, `wired_port.c`: the wired port and Wi-Fi
 - `network_time.c`: time server requests

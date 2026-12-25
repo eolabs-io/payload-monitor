@@ -4,6 +4,7 @@
 #include "board_network.h"
 #include "board_platform.h"
 #include "control.h"
+#include "fault.h"
 #include "fsl_common.h"
 #include "fsl_debug_console.h"
 #include "xt107.h"
@@ -82,13 +83,7 @@ static void create_tasks(void)
 static void run_tasks(void)
 {
     vTaskStartScheduler();
-
-    /* Only reached if FreeRTOS could not start. There is nothing to go back to,
-     * so stop here. */
-    PRINTF("Scheduler did not start\r\n");
-    for (;;)
-    {
-    }
+    fault_stop(__FILE__, __LINE__); /* only reached if FreeRTOS could not start */
 }
 
 int main(void)
