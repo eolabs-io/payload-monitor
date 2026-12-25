@@ -1,9 +1,7 @@
 build/
 .mypy_cache/
 .DS_Store
-build-tests/
 wifi_credentials.h
-build-simulator/
 server/keys.env
 server/keys.new
 server/*.db

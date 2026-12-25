@@ -18,7 +18,7 @@ All share one I2C bus: FLEXCOMM2, SDA on GPIO_16, SCL on GPIO_17, 3.3 V.
 | `AT-109` | TCS3448, Adafruit 6525 | light in 12 colour bands and clear | `0x59` |
 | `ET-110`, `IT-111`, `JT-112` | INA228, Adafruit 5832 | the RW612 chip's voltage, current and power | `0x40` |
 
-[TAGS.md](TAGS.md) is the legend: what the tags mean, their units, and the wiring.
+[docs/TAGS.md](docs/TAGS.md) is the legend: what the tags mean, their units, and the wiring.
 
 These are the default addresses; changing a jumper on a board changes them. A
 missing device is reported and tried again every second.
@@ -59,9 +59,9 @@ notices a cable being plugged in or removed within about 30 seconds.
 The wired port needs no set-up on a network that hands out addresses (DHCP), as
 most do. To set up Wi-Fi as the backup:
 
-    cp wifi_credentials.example.h wifi_credentials.h    # then edit it
+    cp config/wifi_credentials.example.h config/wifi_credentials.h    # then edit it
 
-Git ignores `wifi_credentials.h`. The password is built into the firmware, so
+Git ignores `config/wifi_credentials.h`. The password is built into the firmware, so
 do not share a `.bin` or `.elf` made with it. Without the file there is
 no backup, and everything else still works.
 
@@ -101,40 +101,46 @@ light twice a second until it is reset. The console says where it failed.
 
 ## Layout
 
-- `main.cpp`: starts the hardware, then the one `Starfall` object
-- `starfall.h`: the whole application: every object, and how they are connected
-- `recorder.cpp`: the task that takes, saves and shows samples (`Recorder`)
-- `time_keeper.cpp`: the task that keeps the clock synced (`TimeKeeper`)
-- `network.cpp`: both connections (`Network`), which share `ip_connection.cpp`;
-  `wired_connection.cpp` and `wifi_connection.cpp` are the two kinds
-- `ntp_server.cpp`: questions to a time server (`NtpServer`)
-- `board_i2c_bus.cpp`, `board_timer.cpp`: I2C and delays, using the NXP SDK
-- `rtos_task.h`, `network_lock.h`: FreeRTOS tasks and lwIP's lock as objects
-- `fault.cpp`: what the board does if FreeRTOS fails
-- `config/`: our changes to NXP's settings
-- `src/`: everything with no NXP code, so it runs on a Mac. Objects here reach the
-  hardware only through the interfaces `I2cBus`, `Timer`, `Connection`,
-  `TimeServer` and `UtcSource`; every sensor is a `Sensor`
-- `nxp_network.h`: how to include NXP's network headers from C++
-- `mac.sh`: how the scripts compile C++ for the Mac
-- `server/`: the server and the pretend board (Python, nothing to install)
-- `TAGS.md`, `docs/legend.svg`: the tag legend
-- `tests/`: unit tests for `src/`, with a simulated I2C bus; `server/` has its own
-- `prj.conf`: turn SDK components on or off
-- `frdmrw612/`: board, clock and pin setup (copied from the SDK)
+    app/                    our C++ code
+      main.cpp              starts the hardware, then the one Starfall object
+      starfall.hpp          every object, and how they are connected: start here
+      core/                 no NXP or FreeRTOS code, so it also runs on a Mac
+        interfaces/         what core needs from the board: I2cBus, Timer, ...
+        instruments/        one class per chip, named by its tags
+        sampling/           readings: taking, holding and formatting them
+        timekeeping/        UTC from a time server
+        messaging/          messages to and from our server
+      hal/                  the same interfaces, built on NXP's drivers
+        network/            the wired port, Wi-Fi and time server requests
+      tasks/                what FreeRTOS runs: Recorder and TimeKeeper
+    board/                  NXP's C files for this board: pins, clocks, console
+    config/                 settings: Wi-Fi, and our changes to FreeRTOS
+    cmake/                  compiler and linker options
+    tests/                  unit tests, in the same folders as app/
+    server/                 the server and the pretend board, for a computer
+    scripts/                shared by the .sh files
+    docs/                   the tag legend and the server's messages
+    build/                  everything that is built; git ignores it
+
+Code in `core/` never includes anything from `hal/` or `tasks/`. Our C++ headers
+end in `.hpp`; `.h` means C can read it too.
+
+NXP's drivers, FreeRTOS and network software are not here: they stay in the SDK,
+next to this folder. The SDK needs `CMakeLists.txt`, `Kconfig`, `prj.conf` (which
+of its parts to use) and `example.yml` to be at the top.
 
 ## Build
 
     ./build.sh                  # flash_debug
     ./build.sh flash_release
 
-Output: `build/starfall.elf` and `build/starfall.bin`.
+Output: `build/firmware/starfall.elf` and `build/firmware/starfall.bin`.
 
 ## Test
 
     ./test.sh                   # runs on the Mac, no board needed
 
-New `.cpp` files must be added to `CMakeLists.txt`; `test.sh` finds them itself.
+New `.cpp` files must be added to `app/app_files.cmake`; `test.sh` finds them itself.
 
 ## SDK
 

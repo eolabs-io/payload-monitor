@@ -2,7 +2,7 @@
 #ifndef STARFALL_FREERTOS_CONFIG_H
 #define STARFALL_FREERTOS_CONFIG_H
 
-#include "fault.h"
+#include "hal/fault.h"
 
 #include_next "FreeRTOSConfig.h"
 

@@ -1,11 +1,11 @@
 /* A pretend board for trying out the server. It runs the real message code from
- * src/ with made-up readings, and leaves the network to simulate.py: it prints
+ * app/core/ with made-up readings, and leaves the network to simulate.py: it prints
  * one request per line and reads one reply per line, empty if there was none.
  * Its clock jumps ahead by one send interval between requests. */
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "upload.h"
+#include "core/messaging/upload.hpp"
 
 namespace
 {

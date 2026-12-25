@@ -1,6 +1,6 @@
 # Server API, version 1
 
-The board (`src/upload.cpp`, `src/control.cpp`) and the server
+The board (`app/core/messaging/upload.cpp`, `app/core/messaging/control.cpp`) and the server
 (`server/starfall_server.py`) both follow this page.
 
 Every request carries a key: `Authorization: Bearer <key>`. There are two keys:
@@ -35,7 +35,7 @@ nothing is saved. In both cases the board keeps its readings and tries again.
   be empty: the board also calls to collect commands.
 - `id`: device, boot and a counter. The server ignores an id it already has,
   so sending twice is safe.
-- Readings are named as in the log ([TAGS.md](../TAGS.md)). A missing one is `null`.
+- Readings are named as in the log ([TAGS.md](TAGS.md)). A missing one is `null`.
 - `done` and `rejected`: commands carried out or refused since the last reply.
 
 Reply:
@@ -54,7 +54,7 @@ Reply:
 | Name | Meaning |
 |---|---|
 | `state` | `ok`, or `degraded` if there is any problem |
-| `problems` | tags of the instruments not working ([TAGS.md](../TAGS.md)), and `clock` if it is not set or was last synced over an hour ago |
+| `problems` | tags of the instruments not working ([TAGS.md](TAGS.md)), and `clock` if it is not set or was last synced over an hour ago |
 | `network` | the connection in use: `wired`, `wifi` (the backup) or `none` |
 | `uptime_s` | time since power-up |
 | `clock_age_s` | time since the clock was last synced, or `null` |

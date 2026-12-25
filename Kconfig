@@ -7,4 +7,4 @@ source "${SdkRootDirPath}/Kconfig.mcuxpresso"
 
 # Board example specific Kconfig can be linked in this way if needed
 osource "${SdkRootDirPath}/${project_board_port_path}/Kconfig"
-orsource "${board}/Kconfig.trace"
+orsource "board/Kconfig.trace"
