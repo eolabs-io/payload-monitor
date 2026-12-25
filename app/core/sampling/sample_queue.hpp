@@ -10,7 +10,7 @@
 class SampleQueue
 {
 public:
-    /* About 17 minutes at one reading a second, in 176 KB of memory. */
+    /* About 17 minutes at one reading a second, in 192 KB of memory. */
     static constexpr uint32_t capacity = 1000;
 
     constexpr explicit SampleQueue(uint32_t first_sequence = 0) : oldest_(first_sequence) {}
