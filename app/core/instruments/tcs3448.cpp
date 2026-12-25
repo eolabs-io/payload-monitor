@@ -1,4 +1,4 @@
-#include "core/instruments/at109.hpp"
+#include "core/instruments/tcs3448.hpp"
 
 #include <algorithm>
 
@@ -39,8 +39,8 @@ constexpr uint32_t measurement_ms = 170; /* three at 50 ms, and 15 ms to settle 
 constexpr uint32_t poll_ms        = 10;
 constexpr int polls               = 10;
 
-using Channels                   = At109::Channels;
-constexpr size_t channel_count   = At109::Channels{}.size();
+using Channels                   = Tcs3448::Channels;
+constexpr size_t channel_count   = Tcs3448::Channels{}.size();
 constexpr uint8_t gain_step_down = 4; /* about 16 times less */
 constexpr int attempts           = 4;
 
@@ -70,24 +70,24 @@ int32_t centicounts(uint32_t counts, uint8_t gain)
     return static_cast<int32_t>(((int64_t{counts} * 100 * 100000) + (ratio / 2)) / ratio);
 }
 
-At109::Reading convert(const Channels &channels, uint8_t gain)
+LightSpectrum convert(const Channels &channels, uint8_t gain)
 {
     /* Where the chip puts each band: 407, 424, 450, 473, 516, 546, 560, 596,
      * 636, 687, 748 and 855 nm. */
-    constexpr std::array<uint8_t, At109::clear> position = {12, 6, 0, 7, 8, 15, 1, 2, 9, 13, 14, 3};
-    At109::Reading reading;
+    constexpr std::array<uint8_t, LightSpectrum::clear> position = {12, 6, 0, 7, 8, 15, 1, 2, 9, 13, 14, 3};
+    LightSpectrum reading;
 
     for (size_t band = 0; band < position.size(); band++)
     {
         reading.centicounts[band] = centicounts(channels[position[band]], gain);
     }
     /* The clear light is split over two channels. */
-    reading.centicounts[At109::clear] = centicounts(uint32_t{channels[4]} + channels[5], gain);
+    reading.centicounts[LightSpectrum::clear] = centicounts(uint32_t{channels[4]} + channels[5], gain);
     return reading;
 }
 } // namespace
 
-bool At109::is_the_right_chip()
+bool Tcs3448::is_the_right_chip()
 {
     if (!chip_.write(reg::bank, bank_low))
     {
@@ -98,7 +98,7 @@ bool At109::is_the_right_chip()
 }
 
 /* The other bits of this register are reserved and must keep their values. */
-bool At109::select_all_channels()
+bool Tcs3448::select_all_channels()
 {
     const auto value = chip_.read_byte(reg::channels);
 
@@ -106,7 +106,7 @@ bool At109::select_all_channels()
 }
 
 /* Settings may only change while nothing is being measured. */
-bool At109::set_up()
+bool Tcs3448::set_up()
 {
     constexpr std::array<uint8_t, 2> length = {(step_length - 1) & 0xFF, (step_length - 1) >> 8};
 
@@ -114,7 +114,7 @@ bool At109::set_up()
            chip_.write(reg::step_length, length) && select_all_channels();
 }
 
-bool At109::wait_until_valid()
+bool Tcs3448::wait_until_valid()
 {
     timer_.wait_ms(measurement_ms);
     for (int i = 0; i < polls; i++)
@@ -134,7 +134,7 @@ bool At109::wait_until_valid()
     return false;
 }
 
-std::optional<At109::Measurement> At109::measure(uint8_t gain)
+std::optional<Tcs3448::Measurement> Tcs3448::measure(uint8_t gain)
 {
     if (!chip_.write(reg::gain, gain) || !chip_.write(reg::enable, enable_measure) || !wait_until_valid())
     {
@@ -154,9 +154,9 @@ std::optional<At109::Measurement> At109::measure(uint8_t gain)
     return result;
 }
 
-std::optional<At109::Reading> At109::read()
+std::optional<LightSpectrum> Tcs3448::read()
 {
-    std::optional<Reading> latest;
+    std::optional<LightSpectrum> latest;
 
     if (!set_up())
     {
@@ -188,7 +188,7 @@ std::optional<At109::Reading> At109::read()
     return latest;
 }
 
-void At109::read_into(Sample &sample)
+void Tcs3448::read_into(Sample &sample)
 {
     sample.at109 = read();
 }

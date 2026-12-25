@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <optional>
 
-#include "core/instruments/at109.hpp"
+#include "core/instruments/light_spectrum.hpp"
 #include "core/instruments/vector3.hpp"
 #include "core/sampling/format.hpp"
 
@@ -39,7 +39,7 @@ struct Sample
     std::optional<Vector3> vt105_mm_per_s2;
     std::optional<Vector3> st106_mdps;
     std::optional<Vector3> xt107_nanotesla;
-    std::optional<At109::Reading> at109;
+    std::optional<LightSpectrum> at109;
     std::optional<int32_t> et110_millivolts;
     std::optional<int32_t> it111_microamps;
     std::optional<int32_t> jt112_microwatts;

@@ -1,4 +1,4 @@
-#include "core/instruments/at109.hpp"
+#include "core/instruments/tcs3448.hpp"
 #include "core/sampling/sample.hpp"
 #include "support/fake_hardware.hpp"
 #include "support/take.hpp"
@@ -24,8 +24,8 @@ static int measurements;
 static int highest_gain;
 static FakeI2cBus bus;
 static FakeTimer timer;
-static std::optional<At109> sensor;
-static At109::Reading reading;
+static std::optional<Tcs3448> sensor;
+static LightSpectrum reading;
 
 static void measure(uint8_t *regs)
 {
@@ -100,7 +100,7 @@ static void expect_the_light(double tolerance)
     {
         expect_near(light[channel[band]], reading.centicounts[band], tolerance);
     }
-    expect_near(light[4] + light[5], reading.centicounts[At109::clear], tolerance);
+    expect_near(light[4] + light[5], reading.centicounts[LightSpectrum::clear], tolerance);
 }
 
 static void test_reports_the_bands_in_order_of_wavelength(void)
@@ -147,7 +147,7 @@ static void test_darkness_is_a_reading(void)
     memset(light, 0, sizeof light);
     TEST_ASSERT_TRUE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(0, reading.centicounts[0]);
-    TEST_ASSERT_EQUAL_INT32(0, reading.centicounts[At109::clear]);
+    TEST_ASSERT_EQUAL_INT32(0, reading.centicounts[LightSpectrum::clear]);
     TEST_ASSERT_EQUAL_INT32(10, highest_gain); /* 512x; above that gain varies too much */
 }
 
@@ -177,7 +177,7 @@ static void test_keeps_a_rough_reading_if_no_finer_one_works(void)
     overload_from = 1;
     TEST_ASSERT_TRUE(take(*sensor, reading));
     TEST_ASSERT_EQUAL_INT32(4, measurements); /* gains 0, 10, 6 and 2 */
-    expect_near(light[4] + light[5], reading.centicounts[At109::clear], 0.1);
+    expect_near(light[4] + light[5], reading.centicounts[LightSpectrum::clear], 0.1);
 }
 
 static void test_reports_a_measurement_that_never_finishes(void)

@@ -19,7 +19,7 @@ static const Sample full = {
     .vt105_mm_per_s2 = Vector3{118, -49, 9806},
     .st106_mdps = Vector3{100, -200, 50},
     .xt107_nanotesla = Vector3{20006, -10012, 43},
-    .at109 = At109::Reading{{101, 202, 303, 404, 505, 606, 707, 808, 909, 1010, 1111, 1212, 980640}},
+    .at109 = LightSpectrum{{101, 202, 303, 404, 505, 606, 707, 808, 909, 1010, 1111, 1212, 980640}},
     .et110_millivolts = 3301,
     .it111_microamps = 123456,
     .jt112_microwatts = 407528,
@@ -116,13 +116,13 @@ static void test_the_widest_values_fit(void)
         .vt105_mm_per_s2 = widest,
         .st106_mdps = widest,
         .xt107_nanotesla = widest,
-        .at109 = At109::Reading{},
+        .at109 = LightSpectrum{},
         .et110_millivolts = INT32_MIN,
         .it111_microamps = INT32_MIN,
         .jt112_microwatts = INT32_MIN,
     };
 
-    for (unsigned band = 0; band < At109::bands; band++)
+    for (unsigned band = 0; band < LightSpectrum::bands; band++)
     {
         sample.at109->centicounts[band] = INT32_MIN;
     }

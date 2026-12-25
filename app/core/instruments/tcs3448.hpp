@@ -1,41 +1,28 @@
-#ifndef AT109_HPP
-#define AT109_HPP
+#ifndef TCS3448_HPP
+#define TCS3448_HPP
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 
 #include "core/instruments/i2c_device.hpp"
+#include "core/instruments/light_spectrum.hpp"
 #include "core/interfaces/sensor.hpp"
 #include "core/interfaces/timer.hpp"
 
-/* AT-109 light spectrum: the TCS3448 on Adafruit 6525. */
-class At109 final : public Sensor
+/* The TCS3448 on Adafruit 6525: AT-109 light spectrum. */
+class Tcs3448 final : public Sensor
 {
 public:
     /* `gain`, 0 to 10, is where the search for a good one begins. */
-    constexpr At109(I2cBus &bus, Timer &timer, uint8_t gain = 0) : chip_(bus, 0x59), timer_(timer), gain_(gain) {}
+    constexpr Tcs3448(I2cBus &bus, Timer &timer, uint8_t gain = 0) : chip_(bus, 0x59), timer_(timer), gain_(gain) {}
 
     using Channels = std::array<uint16_t, 18>; /* as the chip numbers them */
-
-    /* 12 colour bands from violet to near infrared, then clear (all visible
-     * light). sample.cpp names them. */
-    static constexpr size_t bands = 13;
-    static constexpr size_t clear = bands - 1;
-
-    /* Hundredths of a count, as if measured at 128x gain for 50 ms. Counts
-     * compare one moment with another; they are not a unit of light such as lux,
-     * and each band has its own sensitivity. */
-    struct Reading
-    {
-        std::array<int32_t, bands> centicounts;
-    };
 
     /* Finds a gain that suits the light, which takes 0.2 s, or up to 0.9 s after a
      * big change. Nothing if it does not answer, never finishes, or the light is
      * too bright for it. */
-    std::optional<Reading> read();
+    std::optional<LightSpectrum> read();
     void read_into(Sample &sample) override;
 
 private:

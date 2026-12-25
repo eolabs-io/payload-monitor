@@ -18,7 +18,7 @@ extern "C" void setUp(void)
         .vt105_mm_per_s2 = Vector3{},
         .st106_mdps = Vector3{},
         .xt107_nanotesla = Vector3{},
-        .at109 = At109::Reading{},
+        .at109 = LightSpectrum{},
         .et110_millivolts = 0,
         .it111_microamps = 0,
         .jt112_microwatts = 0,

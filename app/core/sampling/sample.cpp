@@ -48,7 +48,7 @@ constexpr std::array<Sample::Column, 29> Sample::columns = {{
     {"AT-109_687nm_counts", 2, light<9>},
     {"AT-109_748nm_counts", 2, light<10>},
     {"AT-109_855nm_counts", 2, light<11>},
-    {"AT-109_clear_counts", 2, light<At109::clear>},
+    {"AT-109_clear_counts", 2, light<LightSpectrum::clear>},
     {"ET-110_V", 3, get<&Sample::et110_millivolts>},
     {"IT-111_A", 6, get<&Sample::it111_microamps>},
     {"JT-112_W", 6, get<&Sample::jt112_microwatts>},
@@ -178,7 +178,7 @@ Sample::Lines Sample::report() const
     add_line(out, "VT-105", vt105_mm_per_s2, 2, " m/s2");
     add_line(out, "ST-106", st106_mdps, 1, " deg/s");
     add_line(out, "XT-107", xt107_nanotesla, 1, " uT");
-    add_line(out, "AT-109", light<At109::clear>(*this), 2, 1, " counts (clear)");
+    add_line(out, "AT-109", light<LightSpectrum::clear>(*this), 2, 1, " counts (clear)");
     add_line(out, "ET-110", et110_millivolts, 3, 3, " V");
     add_line(out, "IT-111", it111_microamps, 6, 4, " A");
     add_line(out, "JT-112", jt112_microwatts, 6, 3, " W");
