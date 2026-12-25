@@ -127,7 +127,8 @@ end in `.hpp`; `.h` means C can read it too.
 
 NXP's drivers, FreeRTOS and network software are not here: they stay in the SDK,
 next to this folder. The SDK needs `CMakeLists.txt`, `Kconfig` and `prj.conf` (which of its parts to
-use) to be at the top.
+use) to be at the top. `example.yml` describes the project to NXP's tools; the
+build does not need it.
 
 ## Build
 

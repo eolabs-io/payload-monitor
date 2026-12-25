@@ -1,0 +1,27 @@
+# Describes this project to NXP's tools. Our build does not read it. To check it:
+#   west list_project -p <this file> --validate      (from the SDK folder)
+starfall:
+  section-type: freestanding_application
+  contents:
+    project-root-path: boards/${board}/starfall
+    document:
+      name: starfall
+      category: demo_apps
+      brief: Records temperature, pressure, humidity, motion, magnetic field,
+        light and power readings to an SD card and the console, with UTC time
+        from the wired port or Wi-Fi.
+  boards:
+    # Only what build.sh builds; the board's other variants are switched off.
+    frdmrw612:
+    - +armgcc@flash_debug
+    - +armgcc@flash_release
+    - -armgcc@debug
+    - -armgcc@release
+    - -iar@debug
+    - -iar@release
+    - -iar@flash_debug
+    - -iar@flash_release
+    - -mdk@debug
+    - -mdk@release
+    - -mdk@flash_debug
+    - -mdk@flash_release
