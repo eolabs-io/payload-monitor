@@ -26,7 +26,7 @@ public:
 
     void clear() { text_[0] = '\0'; }
     bool empty() const { return text_[0] == '\0'; }
-    const char *c_str() const { return text_; }
+    constexpr const char *c_str() const { return text_; }
 
 private:
     char text_[Size] = {};
