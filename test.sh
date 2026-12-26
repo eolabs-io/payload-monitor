@@ -1,10 +1,11 @@
 #!/bin/sh
-# Compile the code in app/core/ for this Mac, run its unit tests and show coverage.
+# Compile the code in app/core/ for this computer (macOS or Linux), run its
+# unit tests and check that they cover all of it.
 # Each test_*.cpp under tests/ is its own program.
 set -eu
 app=$(cd "$(dirname "$0")" && pwd)
 . "$app/scripts/sdk.sh"
-. "$app/scripts/mac.sh"
+. "$app/scripts/compiler.sh"
 unity="$MCUXSDK/components/unity"
 cjson="$MCUXSDK/middleware/cjson"
 out="$app/build/tests"
@@ -21,7 +22,7 @@ cc -std=c99 -w -DCJSON_NESTING_LIMIT=8 -c "$cjson/cJSON.c" -o "$out/cJSON.o"
 
 # Each test writes its results to a file, so they can all run at once.
 run_test() {
-    $cxx -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+    $cxx $warnings -g -fsanitize=address,undefined -fno-sanitize-recover=all \
         -fprofile-instr-generate -fcoverage-mapping -Iapp -Itests -isystem "$unity" -isystem "$cjson" \
         $core "$1" "$out/unity.o" "$out/cJSON.o" -o "$out/$2" &&
         LLVM_PROFILE_FILE="$out/$2.profraw" "$out/$2" && touch "$out/$2.passed"
@@ -29,7 +30,7 @@ run_test() {
 
 # The pretend board that payload-monitor-ui uses.
 run_simulator_tests() {
-    $cxx -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+    $cxx $warnings -g -fsanitize=address,undefined -fno-sanitize-recover=all \
         -Iapp -isystem "$cjson" $core simulator/simulated_board.cpp "$out/cJSON.o" \
         -o "$out/simulated_board" &&
         SIMULATOR="$out/simulated_board" python3 -B tests/simulator/test_simulate.py &&
@@ -37,13 +38,13 @@ run_simulator_tests() {
 }
 run_simulator_tests >"$out/simulator.log" 2>&1 &
 
-# The board's HTTPS code, with the SDK's Mbed TLS, talking to servers on this Mac.
+# The board's HTTPS code, with the SDK's Mbed TLS, talking to servers on this computer.
 run_https_tests() {
     mbedtls="$MCUXSDK/middleware/mbedtls3x"
     set -- -DMBEDTLS_CONFIG_FILE='"tls_config.h"' "-I$app/tests/support/mac" "-I$app/config" -isystem "$mbedtls/include"
     mkdir -p "$out/mbedtls"
     (cd "$out/mbedtls" && printf '%s\0' "$mbedtls"/library/*.c | xargs -0 -P 8 -n 8 cc -O1 -w "$@" -c) &&
-        $cxx -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+        $cxx $warnings -g -fsanitize=address,undefined -fno-sanitize-recover=all \
             "$@" -Iapp app/hal/network/https_server.cpp app/core/messaging/http.cpp \
             app/core/messaging/server_url.cpp app/core/sampling/format.cpp \
             tests/hal/network/post_over_https.cpp "$out"/mbedtls/*.o -o "$out/post_over_https" &&
@@ -64,6 +65,9 @@ for test in $tests simulator https; do
     [ -f "$out/$(basename "$test" .cpp).passed" ] || { echo "TESTS FAILED"; exit 1; }
 done
 
-xcrun llvm-profdata merge "$out"/*.profraw -o "$out/tests.profdata"
+${llvm}llvm-profdata merge "$out"/*.profraw -o "$out/tests.profdata"
 # $objects is a list of arguments, so it must be split.
-xcrun llvm-cov report $objects -instr-profile="$out/tests.profdata" $core
+${llvm}llvm-cov report $objects -instr-profile="$out/tests.profdata" $core | tee "$out/coverage.txt"
+# The total line has four groups: how many, how many missed, and the percentage.
+awk '$1 == "TOTAL" && $3 + $6 + $9 + $12 == 0 { covered = 1 }
+    END { if (!covered) { print "NOT FULLY COVERED"; exit 1 } }' "$out/coverage.txt"

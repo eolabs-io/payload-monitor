@@ -49,5 +49,5 @@ do not say they are C go through `app/hal/network/nxp_network.hpp` or `extern "C
 
 ## Check
 
-`./test.sh` must pass with `app/core/` fully covered.
+`./test.sh` must pass; it also fails if `app/core/` is not fully covered.
 `./build.sh` and `./build.sh flash_release` must both build without warnings.

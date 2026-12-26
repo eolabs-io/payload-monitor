@@ -115,7 +115,7 @@ light twice a second until it is reset. The console says where it failed.
     app/                    our C++ code
       main.cpp              starts the hardware, then the one PayloadMonitor object
       payload_monitor.hpp   every object, and how they are connected: start here
-      core/                 no NXP or FreeRTOS code, so it also runs on a Mac
+      core/                 no NXP or FreeRTOS code, so it also runs on a computer
         interfaces/         what core needs from the board: I2cBus, Timer, ...
         instruments/        one class per chip, named by its tags
         sampling/           readings: taking, holding and formatting them
@@ -150,7 +150,17 @@ Output: `build/firmware/payload_monitor.elf` and `build/firmware/payload_monitor
 
 ## Test
 
-    ./test.sh                   # runs on the Mac, no board needed
+    ./test.sh                   # on macOS or Linux, no board needed
+
+It fails if a test fails or if any of `app/core/` is not covered. Linux needs Clang and
+LLVM (on Ubuntu, `apt install clang llvm`) and Python. Without the SDK, fetch the few
+files the tests use:
+
+    scripts/get_test_sdk.sh /some/folder
+    MCUXSDK=/some/folder ./test.sh
+
+GitHub runs the tests this way on every push to `main` and every pull request
+(`.github/workflows/ci.yml`). It does not build the firmware; run `./build.sh` for that.
 
 New `.cpp` files must be added to `app/app_files.cmake`; `test.sh` finds them itself.
 
