@@ -153,7 +153,7 @@ None of this has run on a board yet. A debugger that pauses the chip for more th
     tests/                  tests, in the same folders as app/
     simulator/              a pretend board, for a computer
     scripts/                shared by the .sh files
-    docs/                   the tag legend and the server's messages
+    docs/                   requirements, the tag legend and the server's messages
     build/                  everything that is built; git ignores it
 
 Code in `core/` never includes anything from `hal/` or `tasks/`. Our C++ headers
@@ -181,6 +181,9 @@ files the tests use:
 
     scripts/get_test_sdk.sh /some/folder
     MCUXSDK=/some/folder ./test.sh
+
+[docs/requirements.md](docs/requirements.md) lists what the firmware must do and which test
+or board check proves it. Update it when a test is renamed or a requirement changes.
 
 GitHub runs the tests this way on every push to `main` and every pull request
 (`.github/workflows/ci.yml`). It does not build the firmware; run `./build.sh` for that.

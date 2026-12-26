@@ -38,6 +38,8 @@ run_simulator_tests() {
 }
 run_simulator_tests >"$out/simulator.log" 2>&1 &
 
+python3 -B tests/docs/test_requirements.py >"$out/requirements.log" 2>&1 && touch "$out/requirements.passed" &
+
 # The board's HTTPS code, with the SDK's Mbed TLS, talking to servers on this computer.
 run_https_tests() {
     mbedtls="$MCUXSDK/middleware/mbedtls3x"
@@ -61,7 +63,7 @@ for test in $tests; do
 done
 wait
 cat "$out"/*.log
-for test in $tests simulator https; do
+for test in $tests simulator https requirements; do
     [ -f "$out/$(basename "$test" .cpp).passed" ] || { echo "TESTS FAILED"; exit 1; }
 done
 
