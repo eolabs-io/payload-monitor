@@ -48,12 +48,13 @@ constexpr std::array<Problem, SystemStatus::problem_count> all_problems = {{
 }};
 } // namespace
 
-SystemStatus SystemStatus::after(const Sample &sample, bool logged, NetworkLink network)
+SystemStatus SystemStatus::after(const Sample &sample, bool logged, NetworkLink network, const Health &health)
 {
     SystemStatus status = {
         .network     = network,
         .uptime_s    = static_cast<uint32_t>(sample.uptime_ms / 1000),
         .clock_age_s = sample.utc ? std::optional(sample.utc->age_s) : std::nullopt,
+        .health      = health,
     };
 
     for (size_t i = 0; i < problem_count; i++)

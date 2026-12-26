@@ -5,6 +5,7 @@
 #include "core/interfaces/timer.hpp"
 #include "core/sampling/sample_schedule.hpp"
 #include "core/sampling/station.hpp"
+#include "hal/board_health.hpp"
 #include "hal/network/network.hpp"
 #include "tasks/outbox.hpp"
 #include "tasks/rtos_task.hpp"
@@ -17,8 +18,9 @@ class Recorder final : public RtosTask
 {
 public:
     constexpr Recorder(Station &station, OpenLog &log, Outbox &outbox, Network &network, const TimeKeeper &time,
-                       const Sender &sender, const Timer &timer)
-        : station_(station), log_(log), outbox_(outbox), network_(network), time_(time), sender_(sender), timer_(timer)
+                       const Sender &sender, BoardHealth &health, const Timer &timer)
+        : station_(station), log_(log), outbox_(outbox), network_(network), time_(time), sender_(sender),
+          health_(health), timer_(timer)
     {
     }
 
@@ -33,6 +35,7 @@ private:
     Network &network_;
     const TimeKeeper &time_;
     const Sender &sender_;
+    BoardHealth &health_;
     const Timer &timer_;
     SampleSchedule schedule_;
 };

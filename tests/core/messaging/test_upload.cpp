@@ -58,7 +58,8 @@ static void test_a_request_has_every_reading(void)
     build();
     TEST_ASSERT_EQUAL_STRING(
         "{\"device\":\"SF1\",\"boot\":\"8f3a21c4\",\"status\":{\"state\":\"ok\",\"problems\":[],\"network\":\"wired\",\"uptime_s\":61,\"clock_age_s\":42,"
-        "\"waiting\":1,\"lost\":0,\"sample_interval_s\":1,\"send_interval_s\":10},"
+        "\"waiting\":1,\"lost\":0,\"sample_interval_s\":1,\"send_interval_s\":10,"
+        "\"reset_causes\":0,\"chip_degC\":null,\"memory_free_min_bytes\":0,\"stack_free_min_bytes\":null},"
         "\"samples\":[{\"id\":\"SF1-8f3a21c4-0\",\"utc_ms\":1798135401007,"
         "\"TT-101_degC\":23.437,\"TT-102_degC\":-1.250,\"PT-103_bar\":1.00653,\"MT-104_%RH\":54.997,"
         "\"VT-105X_m/s2\":0.118,\"VT-105Y_m/s2\":-0.049,\"VT-105Z_m/s2\":9.806,"
@@ -94,7 +95,8 @@ static void test_a_request_without_readings_still_asks_for_commands(void)
     build();
     TEST_ASSERT_EQUAL_STRING(
         "{\"device\":\"SF1\",\"boot\":\"8f3a21c4\",\"status\":{\"state\":\"ok\",\"problems\":[],\"network\":\"wired\",\"uptime_s\":61,\"clock_age_s\":42,"
-        "\"waiting\":0,\"lost\":0,\"sample_interval_s\":1,\"send_interval_s\":10},"
+        "\"waiting\":0,\"lost\":0,\"sample_interval_s\":1,\"send_interval_s\":10,"
+        "\"reset_causes\":0,\"chip_degC\":null,\"memory_free_min_bytes\":0,\"stack_free_min_bytes\":null},"
         "\"samples\":[],\"done\":[],\"rejected\":[]}",
         upload.json());
     TEST_ASSERT_TRUE(accept("{\"saved\":0}"));
@@ -105,7 +107,7 @@ static void test_the_status_names_problems_and_the_backlog(void)
     const Sample nothing = {.uptime_ms = 5000};
 
     push(&full, SampleQueue::capacity + 3U);
-    status = SystemStatus::after(nothing, true, NetworkLink::wifi);
+    status = SystemStatus::after(nothing, true, NetworkLink::wifi, Health{});
     build();
     TEST_ASSERT_TRUE(accept("{\"saved\":20,\"commands\":[{\"id\":\"c1\",\"set_sample_interval_s\":2,\"set_send_interval_s\":30}]}"));
     push(&full, 20);
@@ -113,7 +115,19 @@ static void test_the_status_names_problems_and_the_backlog(void)
     TEST_ASSERT_TRUE(strstr(upload.json(), "\"state\":\"degraded\",\"problems\":[\"TT-101\",\"TT-102\",") != NULL);
     TEST_ASSERT_TRUE(strstr(upload.json(), ",\"clock\"],\"network\":\"wifi\",\"uptime_s\":5,\"clock_age_s\":null,"
                                          "\"waiting\":1000,\"lost\":3,\"sample_interval_s\":2,"
-                                         "\"send_interval_s\":30},") != NULL);
+                                         "\"send_interval_s\":30,") != NULL);
+}
+
+static void test_the_status_has_the_health_of_the_chip(void)
+{
+    status.health = {.reset_causes = 6, .memory_free_min_bytes = 51234, .chip_millicelsius = 38795};
+    status.health.tightest_stack.emplace(StackSpace{.free_min_bytes = 512});
+    status.health.tightest_stack->task.append("server");
+    build();
+    TEST_ASSERT_TRUE(strstr(upload.json(), "\"send_interval_s\":10,\"reset_causes\":6,"
+                                         "\"chip_degC\":38.795,\"memory_free_min_bytes\":51234,"
+                                         "\"stack_free_min_bytes\":512},"
+                                         "\"samples\":[") != NULL);
 }
 
 static void test_sends_a_long_queue_in_batches(void)
@@ -217,7 +231,11 @@ static void test_the_largest_request_fits(void)
     char command[80];
     const Sample nothing = {.utc = Sample::Utc{0, UINT32_MAX}};
 
-    status = SystemStatus::after(nothing, false, NetworkLink::wired);
+    Health health = {.reset_causes = 127, .memory_free_min_bytes = UINT32_MAX, .chip_millicelsius = -39535};
+
+    health.tightest_stack.emplace(StackSpace{.free_min_bytes = UINT32_MAX});
+    health.tightest_stack->task.append("1234567890123456789");
+    status = SystemStatus::after(nothing, false, NetworkLink::wired, health);
     status.uptime_s = UINT32_MAX;
 
     for (unsigned band = 0; band < LightSpectrum::bands; band++)
@@ -250,6 +268,7 @@ int main(void)
     RUN_EXAMPLE(test_readings_from_before_the_first_sync_get_their_time, __LINE__);
     RUN_EXAMPLE(test_a_request_without_readings_still_asks_for_commands, __LINE__);
     RUN_EXAMPLE(test_the_status_names_problems_and_the_backlog, __LINE__);
+    RUN_EXAMPLE(test_the_status_has_the_health_of_the_chip, __LINE__);
     RUN_EXAMPLE(test_sends_a_long_queue_in_batches, __LINE__);
     RUN_EXAMPLE(test_an_unsaved_batch_is_sent_again_with_the_same_ids, __LINE__);
     RUN_EXAMPLE(test_readings_taken_while_sending_are_kept, __LINE__);

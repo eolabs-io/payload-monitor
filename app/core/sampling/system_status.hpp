@@ -4,6 +4,7 @@
 #include <array>
 
 #include "core/interfaces/connection.hpp"
+#include "core/sampling/health.hpp"
 #include "core/sampling/sample.hpp"
 
 /* The state of the whole board after one round of readings. */
@@ -16,9 +17,10 @@ struct SystemStatus
     NetworkLink network                      = NetworkLink::none;
     uint32_t uptime_s                        = 0;
     std::optional<uint32_t> clock_age_s; /* since the clock was last synced, if ever */
+    Health health;
 
     /* `logged` is whether the OpenLog saved the readings. */
-    static SystemStatus after(const Sample &sample, bool logged, NetworkLink network);
+    static SystemStatus after(const Sample &sample, bool logged, NetworkLink network, const Health &health);
 
     /* "ok", or "degraded" if there is any problem. */
     const char *state() const;

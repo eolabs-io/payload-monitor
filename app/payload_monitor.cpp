@@ -22,6 +22,7 @@ void PayloadMonitor::run()
 
     cJSON_InitHooks(&memory);
     bus_.start();
+    health_.start();
     if (!outbox_.start())
     {
         PRINTF("Not enough memory, or no random numbers\r\n");

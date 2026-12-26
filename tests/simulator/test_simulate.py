@@ -45,6 +45,18 @@ class SimulatedBoardTest(unittest.TestCase):
         self.assertEqual(("degraded", ["XT-107"], "wired"), (status["state"], status["problems"], status["network"]))
         self.assertEqual((9, 10, 0), (status["uptime_s"], status["waiting"], status["lost"]))
 
+    def test_sends_the_health_of_the_chip(self):
+        status = self.exchange()["status"]
+        self.assertEqual((0, 41.459), (status["reset_causes"], status["chip_degC"]))
+        self.assertEqual(51200, status["memory_free_min_bytes"])
+        self.assertEqual(1536, status["stack_free_min_bytes"])
+
+    def test_the_server_accepts_every_status_field(self):
+        """It refuses the whole message if any other field is not a number or null."""
+        for name, value in self.exchange()["status"].items():
+            if name not in ("state", "problems", "network"):
+                self.assertIsInstance(value, (int, float, type(None)), name)
+
     def test_a_lost_reply_causes_no_gaps_or_repeats(self):
         first = self.exchange(lose_reply=True)
         second = self.exchange()

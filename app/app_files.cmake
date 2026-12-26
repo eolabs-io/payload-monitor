@@ -14,12 +14,14 @@ mcux_add_source(
             core/messaging/server_url.cpp
             core/messaging/upload.cpp
             core/sampling/format.cpp
+            core/sampling/health.cpp
             core/sampling/sample.cpp
             core/sampling/sample_queue.cpp
             core/sampling/station.cpp
             core/sampling/system_status.cpp
             core/timekeeping/ntp.cpp
             core/timekeeping/time_sync.cpp
+            hal/board_health.cpp
             hal/board_i2c_bus.cpp
             hal/board_random.cpp
             hal/board_timer.cpp

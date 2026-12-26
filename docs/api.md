@@ -20,7 +20,8 @@ The board speaks HTTP/1.0 over TLS 1.2 and opens a new connection each time.
   "boot": "8f3a21c4",
   "status": {
     "state": "degraded", "problems": ["XT-107"], "network": "wired", "uptime_s": 1043, "clock_age_s": 42,
-    "waiting": 1, "lost": 0, "sample_interval_s": 1, "send_interval_s": 10
+    "waiting": 1, "lost": 0, "sample_interval_s": 1, "send_interval_s": 10,
+    "reset_causes": 4, "chip_degC": 41.198, "memory_free_min_bytes": 51200, "stack_free_min_bytes": 512
   },
   "samples": [
     {"id": "SF1-8f3a21c4-1042", "utc_ms": 1798135401007, "TT-101_degC": 23.437, "MT-104_%RH": null}
@@ -62,6 +63,16 @@ Reply:
 | `waiting` | readings not yet sent, including those in this request |
 | `lost` | readings dropped since power-up because too many were waiting |
 | `sample_interval_s`, `send_interval_s` | the settings in use |
+| `reset_causes` | why the chip last restarted: the sum of the causes below, or 0 if it recorded none |
+| `chip_degC` | temperature inside the RW612, or `null` |
+| `memory_free_min_bytes` | the least free memory there has been since the last restart |
+| `stack_free_min_bytes` | the least stack that any running task has had left, or `null`; the console names the task |
+
+The server refuses the whole message if any field other than `state`, `problems`
+and `network` is not a number or `null`.
+
+Reset causes: 1 software, 2 processor lockup, 4 watchdog, 8 debugger, 16 code
+watchdog, 32 tamper response, 64 the chip's internal reset line.
 
 ## `GET /v1/status` (admin key)
 

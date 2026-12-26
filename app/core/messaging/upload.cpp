@@ -28,24 +28,36 @@ void Upload::append_sample(uint32_t sequence, const UtcClock &clock)
     json_.append("}");
 }
 
+void Upload::append_or_null(const char *name, std::optional<uint32_t> value)
+{
+    if (value)
+    {
+        json_.append(",\"%s\":%lu", name, as_long(*value));
+    }
+    else
+    {
+        json_.append(",\"%s\":null", name);
+    }
+}
+
 void Upload::append_status(const SystemStatus &status)
 {
     const Settings &settings = control_.settings();
+    const Health &health     = status.health;
 
     json_.append(",\"status\":{\"state\":\"%s\",\"problems\":[%s],\"network\":\"%s\",\"uptime_s\":%lu",
                  status.state(), status.problem_names("\"", ",").c_str(), status.network_name(),
                  as_long(status.uptime_s));
-    if (status.clock_age_s)
-    {
-        json_.append(",\"clock_age_s\":%lu", as_long(*status.clock_age_s));
-    }
-    else
-    {
-        json_.append(",\"clock_age_s\":null");
-    }
-    json_.append(",\"waiting\":%lu,\"lost\":%lu,\"sample_interval_s\":%lu,\"send_interval_s\":%lu}",
+    append_or_null("clock_age_s", status.clock_age_s);
+    json_.append(",\"waiting\":%lu,\"lost\":%lu,\"sample_interval_s\":%lu,\"send_interval_s\":%lu",
                  as_long(queue_.count()), as_long(queue_.lost()), as_long(settings.sample_interval_s),
                  as_long(settings.send_interval_s));
+    json_.append(",\"reset_causes\":%lu,\"chip_degC\":%s,\"memory_free_min_bytes\":%lu", as_long(health.reset_causes),
+                 health.chip_millicelsius ? format_decimal(*health.chip_millicelsius, 3, 3).c_str() : "null",
+                 as_long(health.memory_free_min_bytes));
+    append_or_null("stack_free_min_bytes",
+                   health.tightest_stack ? std::optional(health.tightest_stack->free_min_bytes) : std::nullopt);
+    json_.append("}");
 }
 
 /* The ids of unreported commands that were, or were not, rejected. */

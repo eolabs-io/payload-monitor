@@ -38,6 +38,7 @@ public:
     uint32_t count() const { return count_; } /* readings included */
 
 private:
+    void append_or_null(const char *name, std::optional<uint32_t> value);
     void append_status(const SystemStatus &status);
     void append_sample(uint32_t sequence, const UtcClock &clock);
     void append_results(const char *name, bool rejected);

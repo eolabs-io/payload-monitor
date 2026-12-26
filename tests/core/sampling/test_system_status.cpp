@@ -28,7 +28,7 @@ extern "C" void tearDown(void) {}
 
 static void expect(const char *state, const char *problems, bool logged)
 {
-    status = SystemStatus::after(sample, logged, NetworkLink::wired);
+    status = SystemStatus::after(sample, logged, NetworkLink::wired, Health{.memory_free_min_bytes = 51234});
     TEST_ASSERT_EQUAL_STRING(state, status.state());
     TEST_ASSERT_EQUAL_STRING(problems, status.problem_names("", ", ").c_str());
 }
@@ -40,6 +40,7 @@ static void test_all_is_well(void)
     TEST_ASSERT_TRUE(status.clock_age_s.has_value());
     TEST_ASSERT_EQUAL_INT32(42, *status.clock_age_s);
     TEST_ASSERT_TRUE(status.network == NetworkLink::wired);
+    TEST_ASSERT_EQUAL_INT32(51234, status.health.memory_free_min_bytes);
 }
 
 static void test_names_each_missing_reading_by_its_tag(void)
@@ -94,7 +95,7 @@ static void test_the_clock_must_be_set_and_recent(void)
 static void test_everything_wrong_at_once_fits(void)
 {
     sample = Sample{};
-    status = SystemStatus::after(sample, false, NetworkLink::none);
+    status = SystemStatus::after(sample, false, NetworkLink::none, Health{});
     TEST_ASSERT_EQUAL_STRING("\"TT-101\",\"TT-102\",\"PT-103\",\"MT-104\",\"VT-105\",\"ST-106\",\"XT-107\",\"UR-108\","
                              "\"AT-109\",\"ET-110\",\"IT-111\",\"JT-112\",\"clock\"",
                              status.problem_names("\"", ",").c_str());

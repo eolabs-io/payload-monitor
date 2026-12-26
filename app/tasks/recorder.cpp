@@ -16,12 +16,13 @@ void Recorder::publish(const Sample &sample)
     const auto report         = sample.report();
     const auto row            = sample.csv_row();
     const bool logged         = log_.append(Sample::csv_header(), row.c_str());
-    const SystemStatus status = SystemStatus::after(sample, logged, network_.link());
+    const SystemStatus status = SystemStatus::after(sample, logged, network_.link(), health_.read());
 
     outbox_.add(sample, status);
     PRINTF("%sUR-108    %s\r\n", report.c_str(), logged ? "saved" : "not saved");
     PRINTF("Wired     %s\r\nWi-Fi     %s\r\nSync      %s\r\nServer    %s\r\n", network_.wired().status(),
            network_.wifi().status(), time_.status(), sender_.status());
+    PRINTF("Chip      %s\r\n", status.health.report().c_str());
     PRINTF("Status    %s %s\r\n\r\n", status.state(), status.problem_names("", ", ").c_str());
 }
 

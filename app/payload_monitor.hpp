@@ -10,6 +10,7 @@
 #include "core/instruments/open_log.hpp"
 #include "core/instruments/p3t1755.hpp"
 #include "core/instruments/tcs3448.hpp"
+#include "hal/board_health.hpp"
 #include "hal/board_i2c_bus.hpp"
 #include "hal/board_random.hpp"
 #include "hal/board_timer.hpp"
@@ -34,6 +35,7 @@ private:
     BoardI2cBus bus_;
     BoardTimer timer_;
     BoardRandom random_;
+    BoardHealth health_;
 
     P3t1755 p3t1755_{bus_};
     Bme280 bme280_{bus_, timer_};
@@ -56,7 +58,7 @@ private:
     Sender sender_{outbox_, server_, network_, time_keeper_};
 
     Station station_{sensors_, timer_, time_keeper_};
-    Recorder recorder_{station_, open_log_, outbox_, network_, time_keeper_, sender_, timer_};
+    Recorder recorder_{station_, open_log_, outbox_, network_, time_keeper_, sender_, health_, timer_};
 };
 
 #endif

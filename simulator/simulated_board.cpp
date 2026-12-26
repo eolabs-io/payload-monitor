@@ -57,7 +57,10 @@ private:
             .jt112_microwatts = 396120 + (3301 * wobble),
             /* XT-107 is "unplugged". */
         };
-        status_ = SystemStatus::after(sample, true, NetworkLink::wired);
+        Health health = {.memory_free_min_bytes = 51200, .chip_millicelsius = 41459};
+
+        health.tightest_stack.emplace(StackSpace{.free_min_bytes = 1536});
+        status_ = SystemStatus::after(sample, true, NetworkLink::wired, health);
         queue_.push(sample);
     }
 

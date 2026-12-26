@@ -49,6 +49,10 @@ The last console line of each round is the state of the whole board: `ok`, or
 `degraded` and what is wrong, such as `degraded XT-107, clock`. The messages to
 the server carry it too; [docs/api.md](docs/api.md) lists what it holds.
 
+The `Chip` line above it is the health of the RW612: its own temperature, the
+least free memory and the least free stack since the last restart, and what
+caused that restart. They do not affect `ok` or `degraded`.
+
 ## Time
 
 The board asks an internet time server for UTC every 10 minutes. It uses the
