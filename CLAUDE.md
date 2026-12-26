@@ -12,9 +12,11 @@ do not say they are C go through `app/hal/network/nxp_network.hpp` or `extern "C
   objects are given what they use in their constructor. The only global object is
   `payload_monitor`. Free functions are for stateless helpers and C callbacks.
 - `app/core/` reaches hardware through interfaces (`I2cBus`, `Timer`, `Connection`,
-  `TimeServer`, `UtcSource`). A new sensor derives from `Sensor` and joins the
+  `TimeServer`, `UtcSource`, `Watchdog`). A new sensor derives from `Sensor` and joins the
   list in `app/payload_monitor.hpp`.
 - Something that may be missing is a `std::optional`, not a flag and a value.
+- A task waits with `sleep_ms`, and calls `promise_within` before anything that may take
+  longer than a usual step. Otherwise the watchdog restarts the chip.
 - No memory from the heap in our code, apart from cJSON; text goes in `Text<Size>`.
 - Types are `CamelCase`; functions, variables and constants are `snake_case`.
 

@@ -13,6 +13,8 @@ constexpr configSTACK_DEPTH_TYPE sender_stack = 4096;
 /* Time comes first, so that replies are timed as soon as they arrive. */
 constexpr UBaseType_t recorder_priority = tskIDLE_PRIORITY + 1;
 constexpr UBaseType_t time_priority     = tskIDLE_PRIORITY + 2;
+/* Above the tasks it watches, so that a busy one cannot keep it from checking. */
+constexpr UBaseType_t supervisor_priority = tskIDLE_PRIORITY + 3;
 } // namespace
 
 void PayloadMonitor::run()
@@ -20,6 +22,7 @@ void PayloadMonitor::run()
     /* The C library's own memory is too small for a reply with many commands. */
     cJSON_Hooks memory = {.malloc_fn = pvPortMalloc, .free_fn = vPortFree};
 
+    watchdog_.start(); /* first, so that it also covers what follows */
     cJSON_InitHooks(&memory);
     bus_.start();
     health_.start();
@@ -29,7 +32,8 @@ void PayloadMonitor::run()
         fault_stop(__FILE__, __LINE__);
     }
     if (!recorder_.start("sensors", recorder_priority) || !time_keeper_.start("time", time_priority) ||
-        !sender_.start("server", sender_priority, sender_stack))
+        !sender_.start("server", sender_priority, sender_stack) ||
+        !supervisor_.start("supervisor", supervisor_priority))
     {
         PRINTF("Not enough memory to start\r\n");
     }

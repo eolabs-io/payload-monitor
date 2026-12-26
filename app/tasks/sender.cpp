@@ -3,6 +3,8 @@
 namespace
 {
 constexpr uint32_t poll_ms = 1000;
+/* Finding the server may take about 15 s, connecting 21 s and the rest 135 s. */
+constexpr uint32_t post_ms = 300000;
 
 const char *describe(int http_status)
 {
@@ -26,13 +28,14 @@ void Sender::wait_until_ready()
     while (!utc_.clock() || (network_.link() == NetworkLink::none))
     {
         status_ = "waiting for the network and the time";
-        vTaskDelay(pdMS_TO_TICKS(poll_ms));
+        sleep_ms(poll_ms);
     }
 }
 
 /* Whether the server took the readings. */
 bool Sender::send_once()
 {
+    promise_within(post_ms);
     const auto reply = server_.post(outbox_.build(*utc_.clock()));
 
     if (!reply)
@@ -54,7 +57,7 @@ void Sender::run()
     if (!server_.start())
     {
         status_ = server_.problem();
-        vTaskSuspend(nullptr);
+        finish();
     }
     for (;;)
     {
@@ -62,7 +65,7 @@ void Sender::run()
         /* After an outage, catch up without waiting. */
         if (!send_once() || !outbox_.has_full_batch())
         {
-            vTaskDelay(pdMS_TO_TICKS(outbox_.send_interval_s() * 1000));
+            sleep_ms(outbox_.send_interval_s() * 1000);
         }
     }
 }

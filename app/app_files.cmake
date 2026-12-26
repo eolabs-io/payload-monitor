@@ -21,10 +21,12 @@ mcux_add_source(
             core/sampling/system_status.cpp
             core/timekeeping/ntp.cpp
             core/timekeeping/time_sync.cpp
+            core/watching/watch.cpp
             hal/board_health.cpp
             hal/board_i2c_bus.cpp
             hal/board_random.cpp
             hal/board_timer.cpp
+            hal/board_watchdog.cpp
             hal/fault.cpp
             hal/network/https_server.cpp
             hal/network/ip_connection.cpp
@@ -35,6 +37,7 @@ mcux_add_source(
             tasks/outbox.cpp
             tasks/recorder.cpp
             tasks/sender.cpp
+            tasks/supervisor.cpp
             tasks/time_keeper.cpp
 )
 

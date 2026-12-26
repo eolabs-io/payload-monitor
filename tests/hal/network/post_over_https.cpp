@@ -31,14 +31,20 @@ class FixedTime final : public Timer, public UtcSource
 public:
     explicit FixedTime(int64_t utc_s) : utc_s_(utc_s) {}
     void wait_ms(uint32_t) override {}
-    int64_t uptime_ms() const override { return 5000; }
+    /* With SLOW_NETWORK, every look at the clock finds it 10 s later. */
+    int64_t uptime_ms() const override
+    {
+        uptime_ms_ += (getenv("SLOW_NETWORK") != nullptr) ? 10000 : 0;
+        return uptime_ms_;
+    }
     std::optional<UtcClock> clock() const override
     {
-        return (utc_s_ == 0) ? std::nullopt : std::optional(UtcClock{(utc_s_ * 1000) - uptime_ms(), 0});
+        return (utc_s_ == 0) ? std::nullopt : std::optional(UtcClock{(utc_s_ * 1000) - uptime_ms_, 0});
     }
 
 private:
     int64_t utc_s_;
+    mutable int64_t uptime_ms_ = 5000;
 };
 
 std::string read_all(std::istream &from)

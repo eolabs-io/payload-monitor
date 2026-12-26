@@ -14,10 +14,12 @@
 #include "hal/board_i2c_bus.hpp"
 #include "hal/board_random.hpp"
 #include "hal/board_timer.hpp"
+#include "hal/board_watchdog.hpp"
 #include "hal/network/ntp_server.hpp"
 #include "root_certificates.hpp"
 #include "server_settings.hpp"
 #include "tasks/recorder.hpp"
+#include "tasks/supervisor.hpp"
 #include "wifi_settings.hpp"
 
 /* The whole application: every part of it, and how they are connected. */
@@ -36,6 +38,7 @@ private:
     BoardTimer timer_;
     BoardRandom random_;
     BoardHealth health_;
+    BoardWatchdog watchdog_;
 
     P3t1755 p3t1755_{bus_};
     Bme280 bme280_{bus_, timer_};
@@ -59,6 +62,9 @@ private:
 
     Station station_{sensors_, timer_, time_keeper_};
     Recorder recorder_{station_, open_log_, outbox_, network_, time_keeper_, sender_, health_, timer_};
+
+    std::array<const Watched *, 3> watched_ = {&recorder_.watched(), &time_keeper_.watched(), &sender_.watched()};
+    Supervisor supervisor_{watched_, watchdog_};
 };
 
 #endif

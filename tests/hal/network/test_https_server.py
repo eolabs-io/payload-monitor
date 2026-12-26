@@ -142,6 +142,9 @@ class HttpsServerTest(unittest.TestCase):
         self.assertTrue(self.post(self.serve(largest)).endswith("x"))
         self.assertEqual("the reply was too long", self.post(self.serve(largest + b"x")))
 
+    def test_gives_up_on_a_conversation_that_takes_too_long(self):
+        self.assertEqual("the server took too long", self.post(self.serve(), SLOW_NETWORK="1"))
+
     def test_will_not_start_without_what_it_needs(self):
         self.assertEqual("cannot start: no server set, see README", self.post(""))
         self.assertEqual("cannot start: SERVER_URL must look like https://name", self.post("http://localhost"))

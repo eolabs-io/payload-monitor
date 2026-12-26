@@ -9,12 +9,14 @@
 namespace
 {
 constexpr timeval silence_max = {.tv_sec = 15};
+/* Once connected, however busy the server keeps us. */
+constexpr int64_t conversation_max_ms = 120000;
 
 /* A connection to a server, closed when this goes. */
 class Socket
 {
 public:
-    explicit Socket(const ServerUrl &url)
+    Socket(const ServerUrl &url, const Timer &timer) : timer_(timer)
     {
         const addrinfo wanted = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM};
         addrinfo *found       = nullptr;
@@ -29,6 +31,7 @@ public:
                      (setsockopt(number_, SOL_SOCKET, SO_SNDTIMEO, &silence_max, sizeof silence_max) == 0) &&
                      (connect(number_, found->ai_addr, found->ai_addrlen) == 0);
         freeaddrinfo(found);
+        end_ms_ = timer_.uptime_ms() + conversation_max_ms;
     }
 
     ~Socket()
@@ -42,24 +45,29 @@ public:
     Socket &operator=(const Socket &) = delete;
 
     bool connected() const { return connected_; }
+    bool out_of_time() const { return timer_.uptime_ms() > end_ms_; }
 
     /* What Mbed TLS calls to use it. */
     static int send_some(void *self, const unsigned char *data, size_t size)
     {
-        const auto sent = send(static_cast<Socket *>(self)->number_, data, size, 0);
+        const auto &socket = *static_cast<Socket *>(self);
+        const auto sent    = socket.out_of_time() ? -1 : send(socket.number_, data, size, 0);
 
         return (sent < 0) ? MBEDTLS_ERR_NET_SEND_FAILED : static_cast<int>(sent);
     }
     static int receive_some(void *self, unsigned char *data, size_t size)
     {
-        const auto received = recv(static_cast<Socket *>(self)->number_, data, size, 0);
+        const auto &socket  = *static_cast<Socket *>(self);
+        const auto received = socket.out_of_time() ? -1 : recv(socket.number_, data, size, 0);
 
         return (received < 0) ? MBEDTLS_ERR_NET_RECV_FAILED : static_cast<int>(received);
     }
 
 private:
+    const Timer &timer_;
     int number_     = -1;
     bool connected_ = false;
+    int64_t end_ms_ = 0;
 };
 
 /* One encrypted conversation. */
@@ -219,7 +227,7 @@ std::optional<HttpReply> HttpsServer::talk(mbedtls_ssl_context &tls, std::string
 
 std::optional<HttpReply> HttpsServer::post(std::string_view body)
 {
-    Socket connection(*url_);
+    Socket connection(*url_, timer_);
     TlsSession session;
 
     if (!connection.connected())
@@ -232,5 +240,8 @@ std::optional<HttpReply> HttpsServer::post(std::string_view body)
         return fail("not enough memory");
     }
     mbedtls_ssl_set_bio(&session.tls(), &connection, Socket::send_some, Socket::receive_some, nullptr);
-    return talk(session.tls(), body);
+    const auto reply = talk(session.tls(), body);
+
+    /* Whatever failed, this is why. */
+    return (!reply && connection.out_of_time()) ? fail("the server took too long") : reply;
 }

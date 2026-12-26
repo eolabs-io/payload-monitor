@@ -24,8 +24,8 @@ public:
 private:
     [[noreturn]] void run() override;
     void set_clock(const UtcClock &clock);
-    void wait_for_wired() const;
-    void wait_for_next(uint32_t interval_ms, bool wired_was_ready) const;
+    void wait_for_wired();
+    void wait_for_next(uint32_t interval_ms, bool wired_was_ready);
     uint32_t sync_once();
 
     Network &network_;

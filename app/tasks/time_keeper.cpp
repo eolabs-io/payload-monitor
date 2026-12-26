@@ -8,6 +8,8 @@ constexpr uint32_t retry_interval_ms = 30000;
 /* How long the wired port gets at power-up before Wi-Fi is tried. */
 constexpr uint32_t wired_start_ms = 10000;
 constexpr uint32_t poll_ms        = 500;
+/* NXP's code waits for Wi-Fi to start or join without any limit of its own. */
+constexpr uint32_t sync_ms = 300000;
 } // namespace
 
 std::optional<UtcClock> TimeKeeper::clock() const
@@ -25,22 +27,22 @@ void TimeKeeper::set_clock(const UtcClock &clock)
     taskEXIT_CRITICAL();
 }
 
-void TimeKeeper::wait_for_wired() const
+void TimeKeeper::wait_for_wired()
 {
     for (uint32_t waited = 0; (waited < wired_start_ms) && !network_.wired().has_address(); waited += poll_ms)
     {
-        vTaskDelay(pdMS_TO_TICKS(poll_ms));
+        sleep_ms(poll_ms);
     }
 }
 
 /* Until the next sync is due, or sooner if the wired port comes or goes. */
-void TimeKeeper::wait_for_next(uint32_t interval_ms, bool wired_was_ready) const
+void TimeKeeper::wait_for_next(uint32_t interval_ms, bool wired_was_ready)
 {
     uint32_t waited = 0;
 
     do
     {
-        vTaskDelay(pdMS_TO_TICKS(retry_interval_ms));
+        sleep_ms(retry_interval_ms);
         waited += retry_interval_ms;
     } while ((waited < interval_ms) && (network_.wired().has_address() == wired_was_ready));
 }
@@ -48,6 +50,7 @@ void TimeKeeper::wait_for_next(uint32_t interval_ms, bool wired_was_ready) const
 /* Returns how long to wait before the next one. */
 uint32_t TimeKeeper::sync_once()
 {
+    promise_within(sync_ms);
     const auto result = sync_.sync();
 
     if (!result)
@@ -62,6 +65,7 @@ uint32_t TimeKeeper::sync_once()
 
 void TimeKeeper::run()
 {
+    promise_within(usual_step_ms);
     network_.start();
     wait_for_wired();
     for (;;)

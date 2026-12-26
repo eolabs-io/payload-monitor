@@ -105,10 +105,32 @@ microSD card has them all.
 made-up readings. `./simulate.sh` in `payload-monitor-ui` builds it and sends its
 readings to the server running on this computer.
 
-## Red light
+## When the software hangs
 
-If FreeRTOS cannot start, or fails later, the board stops and blinks its red
-light twice a second until it is reset. The console says where it failed.
+The chip's own watchdog restarts it unless it is fed at least every 10 seconds.
+A task called Supervisor feeds it, but only while the other three tasks keep the
+promises they make about when they will next be heard from:
+
+| Task | Longest silence before a restart |
+|---|---|
+| Recorder (sensors, microSD, console) | 1 minute, plus up to 1 second between readings |
+| TimeKeeper (network, time) | 5 minutes while it syncs, because joining Wi-Fi can be slow; otherwise 90 seconds |
+| Sender (our server) | 5 minutes while it sends; otherwise 1 minute more than the send interval |
+
+The console names the task that stopped, and the restart comes about 10 seconds
+later. If the Supervisor itself cannot run, the chip restarts too. The next status
+then has the cause `watchdog` ([docs/api.md](docs/api.md)). Readings that were
+waiting to be sent are lost; the microSD card has them.
+
+A server that keeps the board busy does not cause a restart: the board hangs up
+after 2 minutes.
+
+If FreeRTOS cannot start, or fails later, the board blinks its red light twice a
+second and says on the console where it failed, until the watchdog restarts it. If it
+cannot start at all, this repeats.
+
+None of this has run on a board yet. A debugger that pauses the chip for more than
+10 seconds may cause a restart.
 
 ## Layout
 
@@ -121,9 +143,10 @@ light twice a second until it is reset. The console says where it failed.
         sampling/           readings: taking, holding and formatting them
         timekeeping/        UTC from a time server
         messaging/          messages to and from our server
+        watching/           noticing that a task has hung
       hal/                  the same interfaces, built on NXP's drivers
         network/            the wired port, Wi-Fi, time server and our server
-      tasks/                what FreeRTOS runs: Recorder, TimeKeeper and Sender
+      tasks/                what FreeRTOS runs: Recorder, TimeKeeper, Sender and Supervisor
     board/                  NXP's C files for this board: pins, clocks, console
     config/                 settings: Wi-Fi, our server, encryption and FreeRTOS
     cmake/                  compiler and linker options

@@ -37,7 +37,7 @@ void Recorder::wait_for_next()
         {
             return;
         }
-        vTaskDelay(pdMS_TO_TICKS(std::min(wait_ms, poll_ms)));
+        sleep_ms(std::min(wait_ms, poll_ms));
     }
 }
 
@@ -45,6 +45,7 @@ void Recorder::run()
 {
     for (;;)
     {
+        promise_within(usual_step_ms); /* there may be no time to sleep in between */
         publish(station_.take_sample());
         wait_for_next();
     }

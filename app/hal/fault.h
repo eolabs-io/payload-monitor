@@ -2,7 +2,7 @@
 #define FAULT_H
 
 /* Say on the console where FreeRTOS failed, then blink the red light until the
- * board is reset. Works before the scheduler starts and with interrupts off.
+ * watchdog restarts the chip. Works before the scheduler starts and with interrupts off.
  * FreeRTOS, which is C, calls it too. */
 #ifdef __cplusplus
 extern "C" [[noreturn]]
