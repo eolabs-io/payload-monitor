@@ -1,4 +1,4 @@
-"""The board's HTTPS code against real servers, good and bad.
+"""The board's HTTPS code against HTTPS servers on this computer, good and bad.
 
 test.sh builds the program it needs and sets POST_OVER_HTTPS."""
 import http.server
@@ -6,14 +6,10 @@ import json
 import os
 import ssl
 import subprocess
-import sys
 import tempfile
 import threading
 import time
 import unittest
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../../../server"))
-import payload_monitor_server  # noqa: E402
 
 PROGRAM = os.environ["POST_OVER_HTTPS"]
 KEY = "device-key-for-tests-only"
@@ -22,6 +18,7 @@ UPLOAD = json.dumps({
     "device": "SF1", "boot": "8f3a21c4", "done": [], "rejected": [],
     "status": {"state": "ok", "problems": [], "network": "wired", "send_interval_s": 10},
     "samples": [{"id": "SF1-8f3a21c4-%d" % n, "utc_ms": n, "TT-101_degC": 1.5, "padding": n} for n in range(100)]})
+SAVED = b'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{"saved": 100, "commands": []}'
 
 
 def openssl(folder, *arguments):
@@ -42,10 +39,11 @@ def make_certificate(folder, name, host, key=("ec", "-pkeyopt", "ec_paramgen_cur
 
 
 class Canned(http.server.BaseHTTPRequestHandler):
-    """Gives the reply in its server, whatever is asked."""
+    """Notes what it is sent, and gives the reply in its server."""
 
     def do_POST(self):
-        self.rfile.read(int(self.headers["Content-Length"]))
+        body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+        self.server.received.append((self.requestline, self.headers["Authorization"], body))
         self.wfile.write(self.server.reply)
 
     def log_message(self, *arguments):
@@ -64,11 +62,18 @@ class HttpsServerTest(unittest.TestCase):
         make_certificate(cls.folder, "rsa", "localhost", key=("rsa:2048",))
         make_certificate(cls.folder, "other", "example.com")
 
-    def serve(self, server, certificate="good", version=ssl.TLSVersion.TLSv1_2):
+    def serve(self, reply=SAVED, certificate="good"):
+        """Starts a server and returns its address. self.received is what it was sent."""
+        server = http.server.HTTPServer(("127.0.0.1", 0), Canned)
+        server.reply = reply
+        server.received = self.received = []
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.minimum_version = version
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(self.path(certificate + ".pem"), self.path(certificate + ".key"))
         server.socket = context.wrap_socket(server.socket, server_side=True)
+        return self.start(server)
+
+    def start(self, server):
         server.handle_error = lambda *arguments: None  # refused connections are expected
         thread = threading.Thread(target=server.serve_forever, args=(0.01,))
         thread.start()
@@ -76,16 +81,6 @@ class HttpsServerTest(unittest.TestCase):
         self.addCleanup(thread.join)
         self.addCleanup(server.shutdown)
         return "https://localhost:%d" % server.server_port
-
-    def serve_ours(self, **options):
-        self.ours = payload_monitor_server.make_server(
-            "127.0.0.1", 0, self.path(self.id() + ".db"), KEY, "admin-key-for-tests-only", quiet=True)
-        return self.serve(self.ours, **options)
-
-    def serve_canned(self, reply):
-        server = http.server.HTTPServer(("127.0.0.1", 0), Canned)
-        server.reply = reply
-        return self.serve(server)
 
     def path(self, name):
         return os.path.join(self.folder, name)
@@ -100,37 +95,37 @@ class HttpsServerTest(unittest.TestCase):
         self.assertEqual(1, len(set(outcomes)), outcomes)
         return outcomes[0]
 
-    def test_our_server_saves_the_readings(self):
-        self.assertEqual('200 {"saved": 100, "commands": []}', self.post(self.serve_ours()))
-        self.assertEqual(100, len(self.ours.store.latest_samples(1000)))
+    def test_the_server_gets_the_readings_and_the_key(self):
+        self.assertEqual('200 {"saved": 100, "commands": []}', self.post(self.serve()))
+        self.assertEqual([("POST /v1/samples HTTP/1.0", "Bearer " + KEY, UPLOAD)] * 2, self.received)
         self.assertGreater(len(UPLOAD), 4096)  # more than one piece of encrypted data
 
     def test_an_rsa_certificate_works_too(self):
-        self.assertTrue(self.post(self.serve_ours(certificate="rsa")).startswith("200 "))
+        self.assertTrue(self.post(self.serve(certificate="rsa")).startswith("200 "))
 
-    def test_a_wrong_key_is_refused_by_the_server(self):
-        self.assertTrue(self.post(self.serve_ours(), key="wrong").startswith("401 "))
+    def test_a_refusal_by_the_server_is_passed_on(self):
+        self.assertEqual("401 no", self.post(self.serve(b"HTTP/1.1 401 Unauthorized\r\n\r\nno")))
 
     def refused_certificate(self, url, **options):
         self.assertEqual("the server's certificate is not trusted", self.post(url, **options))
 
     def test_refuses_a_certificate_from_a_stranger(self):
-        self.refused_certificate(self.serve_ours(), roots="stranger.pem")
+        self.refused_certificate(self.serve(), roots="stranger.pem")
 
     def test_refuses_a_certificate_for_another_name(self):
-        self.refused_certificate(self.serve_ours(certificate="other"))
+        self.refused_certificate(self.serve(certificate="other"))
 
     def test_refuses_a_certificate_outside_its_dates(self):
-        url = self.serve_ours()
+        url = self.serve()
         self.refused_certificate(url, utc_s=int(time.time()) + 11 * DAY)
         self.refused_certificate(url, utc_s=int(time.time()) - 2 * DAY)
 
     def test_refuses_every_certificate_until_the_time_is_known(self):
-        self.refused_certificate(self.serve_ours(), utc_s=0)
+        self.refused_certificate(self.serve(), utc_s=0)
 
-    def test_nothing_is_saved_when_the_certificate_is_refused(self):
-        self.refused_certificate(self.serve_ours(certificate="other"))
-        self.assertEqual([], self.ours.store.latest_samples(10))
+    def test_nothing_is_sent_when_the_certificate_is_refused(self):
+        self.refused_certificate(self.serve(certificate="other"))
+        self.assertEqual([], self.received)
 
     def test_says_when_the_server_cannot_be_reached(self):
         self.assertEqual("cannot reach the server", self.post("https://localhost:1"))
@@ -138,20 +133,14 @@ class HttpsServerTest(unittest.TestCase):
 
     def test_says_when_the_server_does_not_use_encryption(self):
         plain = http.server.HTTPServer(("127.0.0.1", 0), Canned)
-        plain.handle_error = lambda *arguments: None
-        thread = threading.Thread(target=plain.serve_forever, args=(0.01,))
-        thread.start()
-        self.addCleanup(plain.server_close)
-        self.addCleanup(thread.join)
-        self.addCleanup(plain.shutdown)
-        self.assertEqual("could not agree on encryption", self.post("https://localhost:%d" % plain.server_port))
+        self.assertEqual("could not agree on encryption", self.post(self.start(plain)))
 
     def test_a_reply_must_be_whole_and_fit(self):
-        self.assertEqual("no answer", self.post(self.serve_canned(b"")))
-        self.assertEqual("no answer", self.post(self.serve_canned(b"HTTP/1.1 200 OK\r\n")))
+        self.assertEqual("no answer", self.post(self.serve(b"")))
+        self.assertEqual("no answer", self.post(self.serve(b"HTTP/1.1 200 OK\r\n")))
         largest = b"HTTP/1.1 200 OK\r\n\r\n".ljust(8191, b"x")
-        self.assertTrue(self.post(self.serve_canned(largest)).endswith("x"))
-        self.assertEqual("the reply was too long", self.post(self.serve_canned(largest + b"x")))
+        self.assertTrue(self.post(self.serve(largest)).endswith("x"))
+        self.assertEqual("the reply was too long", self.post(self.serve(largest + b"x")))
 
     def test_will_not_start_without_what_it_needs(self):
         self.assertEqual("cannot start: no server set, see README", self.post(""))

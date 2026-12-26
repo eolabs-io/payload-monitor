@@ -1,0 +1,114 @@
+"""The pretend board, which runs the board's real message code.
+
+test.sh builds the program it needs and sets SIMULATOR."""
+import contextlib
+import http.server
+import io
+import json
+import os
+import sys
+import threading
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../simulator")))
+import simulate  # noqa: E402
+
+START_MS = 1798070400000
+
+
+class SimulatedBoardTest(unittest.TestCase):
+    def setUp(self):
+        self.board = simulate.SimulatedBoard(os.environ["SIMULATOR"], boot="8f3a21c4", utc_ms=START_MS)
+        self.addCleanup(self.board.close)
+
+    def exchange(self, *commands, lose_reply=False):
+        """One request from the board, answered as docs/api.md says. Returns what it sent."""
+        sent = json.loads(self.board.next_request())
+        reply = {"saved": len(sent["samples"]), "commands": commands}
+        self.board.receive("" if lose_reply else json.dumps(reply))
+        return sent
+
+    def seconds(self, sent):
+        return [(sample["utc_ms"] - START_MS) // 1000 for sample in sent["samples"]]
+
+    def test_sends_a_reading_for_each_second(self):
+        sent = self.exchange()
+        self.assertEqual(("SF1", "8f3a21c4"), (sent["device"], sent["boot"]))
+        self.assertEqual(list(range(10)), self.seconds(sent))
+        self.assertEqual(23.09, sent["samples"][-1]["TT-101_degC"])
+        self.assertIsNone(sent["samples"][-1]["XT-107X_uT"])
+
+    def test_sends_its_status(self):
+        status = self.exchange()["status"]
+        self.assertEqual(("degraded", ["XT-107"], "wired"), (status["state"], status["problems"], status["network"]))
+        self.assertEqual((9, 10, 0), (status["uptime_s"], status["waiting"], status["lost"]))
+
+    def test_a_lost_reply_causes_no_gaps_or_repeats(self):
+        first = self.exchange(lose_reply=True)
+        second = self.exchange()
+        self.assertEqual(first["samples"], second["samples"][:10])
+        self.assertEqual(list(range(20)), self.seconds(second))
+        self.assertEqual(list(range(20, 30)), self.seconds(self.exchange()))
+
+    def test_commands_are_carried_out_and_confirmed(self):
+        self.exchange({"id": "cmd-1", "set_sample_interval_s": 10}, {"id": "cmd-2", "sample_now": True})
+        sent = self.exchange()
+        self.assertEqual(["cmd-1", "cmd-2"], sent["done"])
+        self.assertEqual(2, len(sent["samples"]))  # the extra one, and one in 10 seconds
+        self.assertEqual([], self.exchange()["done"])
+
+
+class Recorder(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        self.server.received = self.path, self.headers["Authorization"], body
+        self.send_response(self.server.status)
+        self.end_headers()
+        self.wfile.write(b"the reply")
+
+    def log_message(self, *arguments):
+        pass
+
+
+class SendingTest(unittest.TestCase):
+    def with_server(self, status, send):
+        """Returns the result of send(address) and what the server received."""
+        with http.server.HTTPServer(("127.0.0.1", 0), Recorder) as server:
+            server.status = status
+            thread = threading.Thread(target=server.handle_request)
+            thread.start()
+            result = send("http://127.0.0.1:%d" % server.server_port)
+            thread.join()
+            return result, server.received
+
+    def post(self, status):
+        return self.with_server(status, lambda url: simulate.post(url, "a-key", "{}"))
+
+    def run_until_the_first_pause(self, url):
+        with mock.patch("sys.argv", ["simulate.py", os.environ["SIMULATOR"], url + "/"]), \
+                mock.patch.dict(os.environ, PAYLOAD_MONITOR_DEVICE_KEY="a-key"), \
+                mock.patch("time.sleep", side_effect=KeyboardInterrupt), \
+                contextlib.redirect_stdout(io.StringIO()) as printed:
+            self.assertRaises(KeyboardInterrupt, simulate.main)
+        return printed.getvalue()
+
+    def test_sends_readings_taken_now(self):
+        printed, (path, key, body) = self.with_server(200, self.run_until_the_first_pause)
+        self.assertEqual("sent 10 readings, reply: the reply\n", printed)
+        self.assertEqual(("/v1/samples", "Bearer a-key"), (path, key))
+        self.assertAlmostEqual(time.time(), json.loads(body)["samples"][0]["utc_ms"] / 1000, delta=30)
+
+    def test_sends_the_request_with_its_key(self):
+        self.assertEqual(("the reply", ("/v1/samples", "Bearer a-key", b"{}")), self.post(200))
+
+    def test_a_refusal_or_no_server_is_no_reply(self):
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            self.assertEqual("", self.post(401)[0])
+            self.assertEqual("", simulate.post("http://127.0.0.1:1", "a-key", "{}"))
+        self.assertEqual(2, printed.getvalue().count("not sent, will retry"))
+
+
+if __name__ == "__main__":
+    unittest.main()

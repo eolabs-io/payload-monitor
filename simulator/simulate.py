@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Run a pretend board that sends readings to a payload monitor server.
+"""Run a pretend board that sends readings to payload-monitor-ui.
 
-    ./server/run_simulator.sh http://localhost:8080
+simulate.sh in that project builds the board's program and starts this.
 """
+import contextlib
 import json
 import os
 import secrets
@@ -54,13 +55,13 @@ def post(url, key, body):
 def main():
     program, url = sys.argv[1], sys.argv[2].rstrip("/")
     key = os.environ["PAYLOAD_MONITOR_DEVICE_KEY"]
-    board = SimulatedBoard(program)
-    while True:
-        request = board.next_request()
-        reply = post(url, key, request)
-        print("sent", len(json.loads(request)["samples"]), "readings, reply:", reply or "none")
-        board.receive(reply)
-        time.sleep(2)
+    with contextlib.closing(SimulatedBoard(program)) as board:
+        while True:
+            request = board.next_request()
+            reply = post(url, key, request)
+            print("sent", len(json.loads(request)["samples"]), "readings, reply:", reply or "none")
+            board.receive(reply)
+            time.sleep(2)
 
 
 if __name__ == "__main__":

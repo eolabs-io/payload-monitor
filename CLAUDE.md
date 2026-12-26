@@ -20,7 +20,7 @@ do not say they are C go through `app/hal/network/nxp_network.hpp` or `extern "C
 
 ## Scope of ub-mode
 
-- **Applies to** code we write here: `app/`, `config/`, `tests/`, `server/` and the scripts.
+- **Applies to** code we write here: `app/`, `config/`, `tests/`, `simulator/` and the scripts.
 - **SDK is read-only.** Never edit, refactor or run the ub-mode tools on
   `../mcuxsdk-26.12`. It is NXP's code, pinned to v26.12.00. Work around SDK bugs
   in this repo so the SDK can still be upgraded cleanly.
@@ -29,11 +29,11 @@ do not say they are C go through `app/hal/network/nxp_network.hpp` or `extern "C
   crapper, dryer and mutator checks. MCUXpresso Config Tools can overwrite
   generated files such as `pin_mux.c`.
 
-- **crapper, dryer and mutator do not support C++.** Use them on `server/*.py`, in a
-  copy, because mutator edits files in place. Give it
-  `--test-command "python3 -B -m unittest test_server"`; running the test file
-  directly tests the unchanged server. For C++, use the coverage report from
-  `./test.sh` and hand-made mutations of `app/core/` instead.
+- **crapper, dryer and mutator do not support C++.** Use them on `simulator/*.py`, in a
+  copy, because mutator edits files in place. Set `SIMULATOR` to
+  `build/tests/simulated_board` and give it
+  `--test-command "python3 -B tests/simulator/test_simulate.py"`. For C++, use the
+  coverage report from `./test.sh` and hand-made mutations of `app/core/` instead.
 
 ## Where files go
 

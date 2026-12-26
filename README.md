@@ -73,6 +73,7 @@ next sync.
 
 ## Sending readings to a server
 
+The server is a separate project, `payload-monitor-ui` (`../../payload-monitor-ui`).
 Every 10 seconds the board sends its new readings to `<SERVER_URL>/v1/samples`
 over HTTPS, and collects any commands. [docs/api.md](docs/api.md) describes the
 messages. To set it up, then build and flash:
@@ -81,7 +82,7 @@ messages. To set it up, then build and flash:
 
 `SERVER_URL` is the server's address, such as `https://readings.example.com`; a
 port and a path may follow. `DEVICE_KEY` is `PAYLOAD_MONITOR_DEVICE_KEY` from the
-server's `keys.env`. Git ignores the file, but the key is built into the
+server's `.env`. Git ignores the file, but the key is built into the
 firmware, so do not share a `.bin` or `.elf` made with it. Without the file
 nothing is sent, and everything else still works.
 
@@ -94,24 +95,11 @@ The `Server` line on the console says how the last attempt went. Unsent
 readings wait in memory, up to 1000 of them, and are lost if the power goes; the
 microSD card has them all.
 
-### Trying the server on this computer
+### Without a board
 
-To see it working, start the server, then a pretend board in a second terminal:
-
-    ./server/run_server.sh
-    ./server/run_simulator.sh
-
-The first run makes a device key and an admin key in `server/keys.env`, which
-git ignores. To read the latest readings, or change how often it samples:
-
-    . server/keys.env
-    curl -H "Authorization: Bearer $PAYLOAD_MONITOR_ADMIN_KEY" "http://127.0.0.1:8080/v1/samples?limit=5"
-    curl -H "Authorization: Bearer $PAYLOAD_MONITOR_ADMIN_KEY" http://127.0.0.1:8080/v1/commands \
-        -d '{"device": "SF1", "set_sample_interval_s": 10}'
-
-Readings are kept in `server/payload_monitor.db` (SQLite). The server uses plain HTTP
-and answers only this computer. The board needs HTTPS, so on the internet put a
-web server that provides it, such as Caddy or nginx, in front.
+`simulator/` is a pretend board: the real message code from `app/core/` with
+made-up readings. `./simulate.sh` in `payload-monitor-ui` builds it and sends its
+readings to the server running on this computer.
 
 ## Red light
 
@@ -136,7 +124,7 @@ light twice a second until it is reset. The console says where it failed.
     config/                 settings: Wi-Fi, our server, encryption and FreeRTOS
     cmake/                  compiler and linker options
     tests/                  tests, in the same folders as app/
-    server/                 the server and the pretend board, for a computer
+    simulator/              a pretend board, for a computer
     scripts/                shared by the .sh files
     docs/                   the tag legend and the server's messages
     build/                  everything that is built; git ignores it

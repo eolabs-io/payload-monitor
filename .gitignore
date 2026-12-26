@@ -2,10 +2,6 @@ build/
 .mypy_cache/
 .DS_Store
 wifi_credentials.h
-server/keys.env
-server/keys.new
-server/*.db
-server/*.db-*
 __pycache__/
 .metrics/
 server_credentials.h

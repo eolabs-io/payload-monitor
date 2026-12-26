@@ -27,14 +27,15 @@ run_test() {
         LLVM_PROFILE_FILE="$out/$2.profraw" "$out/$2" && touch "$out/$2.passed"
 }
 
-# The server, and the board's message code talking to it.
-run_server_tests() {
+# The pretend board that payload-monitor-ui uses.
+run_simulator_tests() {
     $cxx -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all \
-        -Iapp -isystem "$cjson" $core server/simulated_board.cpp "$out/cJSON.o" \
+        -Iapp -isystem "$cjson" $core simulator/simulated_board.cpp "$out/cJSON.o" \
         -o "$out/simulated_board" &&
-        SIMULATOR="$out/simulated_board" python3 -B server/test_server.py && touch "$out/server.passed"
+        SIMULATOR="$out/simulated_board" python3 -B tests/simulator/test_simulate.py &&
+        touch "$out/simulator.passed"
 }
-run_server_tests >"$out/server.log" 2>&1 &
+run_simulator_tests >"$out/simulator.log" 2>&1 &
 
 # The board's HTTPS code, with the SDK's Mbed TLS, talking to servers on this Mac.
 run_https_tests() {
@@ -59,7 +60,7 @@ for test in $tests; do
 done
 wait
 cat "$out"/*.log
-for test in $tests server https; do
+for test in $tests simulator https; do
     [ -f "$out/$(basename "$test" .cpp).passed" ] || { echo "TESTS FAILED"; exit 1; }
 done
 
