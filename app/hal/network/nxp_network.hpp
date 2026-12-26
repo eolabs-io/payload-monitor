@@ -14,6 +14,7 @@ extern "C" {
 
 /* lwIP makes these names macros, which breaks any class with such a member. */
 #include "lwip/sockets.h"
+#undef accept
 #undef read
 #undef write
 

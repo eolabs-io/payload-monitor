@@ -11,8 +11,11 @@
 #include "core/instruments/p3t1755.hpp"
 #include "core/instruments/tcs3448.hpp"
 #include "hal/board_i2c_bus.hpp"
+#include "hal/board_random.hpp"
 #include "hal/board_timer.hpp"
 #include "hal/network/ntp_server.hpp"
+#include "root_certificates.hpp"
+#include "server_settings.hpp"
 #include "tasks/recorder.hpp"
 #include "wifi_settings.hpp"
 
@@ -30,6 +33,7 @@ public:
 private:
     BoardI2cBus bus_;
     BoardTimer timer_;
+    BoardRandom random_;
 
     P3t1755 p3t1755_{bus_};
     Bme280 bme280_{bus_, timer_};
@@ -47,9 +51,12 @@ private:
     NtpServer time_server_{NTP_SERVER, timer_};
     TimeKeeper time_keeper_{network_, time_server_};
 
-    Control control_;
+    Outbox outbox_{DEVICE_NAME, random_};
+    HttpsServer server_{SERVER_URL, DEVICE_KEY, root_certificates, random_, time_keeper_, timer_};
+    Sender sender_{outbox_, server_, network_, time_keeper_};
+
     Station station_{sensors_, timer_, time_keeper_};
-    Recorder recorder_{station_, open_log_, control_, network_, time_keeper_};
+    Recorder recorder_{station_, open_log_, outbox_, network_, time_keeper_, sender_, timer_};
 };
 
 #endif

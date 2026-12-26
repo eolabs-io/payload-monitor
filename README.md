@@ -73,9 +73,28 @@ next sync.
 
 ## Sending readings to a server
 
-Being built: **the board does not send anything yet.** The messages, the list
-of unsent readings and the commands are written and tested on a Mac, and there
-is a server to receive them. [docs/api.md](docs/api.md) describes the messages.
+Every 10 seconds the board sends its new readings to `<SERVER_URL>/v1/samples`
+over HTTPS, and collects any commands. [docs/api.md](docs/api.md) describes the
+messages. To set it up, then build and flash:
+
+    cp config/server_credentials.example.h config/server_credentials.h    # then edit it
+
+`SERVER_URL` is the server's address, such as `https://readings.example.com`; a
+port and a path may follow. `DEVICE_KEY` is `PAYLOAD_MONITOR_DEVICE_KEY` from the
+server's `keys.env`. Git ignores the file, but the key is built into the
+firmware, so do not share a `.bin` or `.elf` made with it. Without the file
+nothing is sent, and everything else still works.
+
+The board sends nothing, not even the key, until it knows the time and has
+checked the server's certificate. It trusts certificates from Let's Encrypt,
+Google, Amazon and DigiCert; for any other, add its root certificate to
+`config/root_certificates.hpp`. The server must accept TLS 1.2.
+
+The `Server` line on the console says how the last attempt went. Unsent
+readings wait in memory, up to 1000 of them, and are lost if the power goes; the
+microSD card has them all.
+
+### Trying the server on this computer
 
 To see it working, start the server, then a pretend board in a second terminal:
 
@@ -91,8 +110,8 @@ git ignores. To read the latest readings, or change how often it samples:
         -d '{"device": "SF1", "set_sample_interval_s": 10}'
 
 Readings are kept in `server/payload_monitor.db` (SQLite). The server uses plain HTTP
-and answers only this computer. Before it goes on the internet it needs HTTPS in
-front of it, or anyone on the way could read the keys.
+and answers only this computer. The board needs HTTPS, so on the internet put a
+web server that provides it, such as Caddy or nginx, in front.
 
 ## Red light
 
@@ -111,12 +130,12 @@ light twice a second until it is reset. The console says where it failed.
         timekeeping/        UTC from a time server
         messaging/          messages to and from our server
       hal/                  the same interfaces, built on NXP's drivers
-        network/            the wired port, Wi-Fi and time server requests
-      tasks/                what FreeRTOS runs: Recorder and TimeKeeper
+        network/            the wired port, Wi-Fi, time server and our server
+      tasks/                what FreeRTOS runs: Recorder, TimeKeeper and Sender
     board/                  NXP's C files for this board: pins, clocks, console
-    config/                 settings: Wi-Fi, and our changes to FreeRTOS
+    config/                 settings: Wi-Fi, our server, encryption and FreeRTOS
     cmake/                  compiler and linker options
-    tests/                  unit tests, in the same folders as app/
+    tests/                  tests, in the same folders as app/
     server/                 the server and the pretend board, for a computer
     scripts/                shared by the .sh files
     docs/                   the tag legend and the server's messages

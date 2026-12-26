@@ -6,9 +6,10 @@
 
 #include_next "FreeRTOSConfig.h"
 
-/* NXP's 60 KB is for Wi-Fi alone; we add the wired port and our own tasks. */
+/* NXP's 60 KB is for Wi-Fi alone; we add the wired port, our own tasks and about
+ * 70 KB for encryption (54 KB measured on a Mac, and its task's 16 KB stack). */
 #undef configTOTAL_HEAP_SIZE
-#define configTOTAL_HEAP_SIZE ((size_t)(100 * 1024))
+#define configTOTAL_HEAP_SIZE ((size_t)(200 * 1024))
 
 /* FreeRTOS checks itself with this, including whether it has the memory to
  * start. NXP's version stops without a word. */

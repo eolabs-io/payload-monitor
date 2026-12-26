@@ -10,6 +10,7 @@ Every request carries a key: `Authorization: Bearer <key>`. There are two keys:
 
 Wrong or missing key: `401`. Anything malformed: `400` with a reason, and
 nothing is saved. In both cases the board keeps its readings and tries again.
+The board speaks HTTP/1.0 over TLS 1.2 and opens a new connection each time.
 
 ## `POST /v1/samples` (device key)
 

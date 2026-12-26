@@ -1,10 +1,15 @@
 #include "payload_monitor.hpp"
 
+#include "cJSON.h"
 #include "hal/fault.h"
 #include "fsl_debug_console.h"
 
 namespace
 {
+/* Encryption takes a lot of computing, so it only gets the time nothing else
+ * wants. It also needs a bigger stack than the others. */
+constexpr UBaseType_t sender_priority        = tskIDLE_PRIORITY;
+constexpr configSTACK_DEPTH_TYPE sender_stack = 4096;
 /* Time comes first, so that replies are timed as soon as they arrive. */
 constexpr UBaseType_t recorder_priority = tskIDLE_PRIORITY + 1;
 constexpr UBaseType_t time_priority     = tskIDLE_PRIORITY + 2;
@@ -12,8 +17,18 @@ constexpr UBaseType_t time_priority     = tskIDLE_PRIORITY + 2;
 
 void PayloadMonitor::run()
 {
+    /* The C library's own memory is too small for a reply with many commands. */
+    cJSON_Hooks memory = {.malloc_fn = pvPortMalloc, .free_fn = vPortFree};
+
+    cJSON_InitHooks(&memory);
     bus_.start();
-    if (!recorder_.start("sensors", recorder_priority) || !time_keeper_.start("time", time_priority))
+    if (!outbox_.start())
+    {
+        PRINTF("Not enough memory, or no random numbers\r\n");
+        fault_stop(__FILE__, __LINE__);
+    }
+    if (!recorder_.start("sensors", recorder_priority) || !time_keeper_.start("time", time_priority) ||
+        !sender_.start("server", sender_priority, sender_stack))
     {
         PRINTF("Not enough memory to start\r\n");
     }

@@ -36,6 +36,21 @@ run_server_tests() {
 }
 run_server_tests >"$out/server.log" 2>&1 &
 
+# The board's HTTPS code, with the SDK's Mbed TLS, talking to servers on this Mac.
+run_https_tests() {
+    mbedtls="$MCUXSDK/middleware/mbedtls3x"
+    set -- -DMBEDTLS_CONFIG_FILE='"tls_config.h"' "-I$app/tests/support/mac" "-I$app/config" -isystem "$mbedtls/include"
+    mkdir -p "$out/mbedtls"
+    (cd "$out/mbedtls" && printf '%s\0' "$mbedtls"/library/*.c | xargs -0 -P 8 -n 8 cc -O1 -w "$@" -c) &&
+        $cxx -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-sanitize-recover=all \
+            "$@" -Iapp app/hal/network/https_server.cpp app/core/messaging/http.cpp \
+            app/core/messaging/server_url.cpp app/core/sampling/format.cpp \
+            tests/hal/network/post_over_https.cpp "$out"/mbedtls/*.o -o "$out/post_over_https" &&
+        POST_OVER_HTTPS="$out/post_over_https" python3 -B tests/hal/network/test_https_server.py &&
+        touch "$out/https.passed"
+}
+run_https_tests >"$out/https.log" 2>&1 &
+
 objects=
 for test in $tests; do
     name=$(basename "$test" .cpp)
@@ -44,7 +59,7 @@ for test in $tests; do
 done
 wait
 cat "$out"/*.log
-for test in $tests server; do
+for test in $tests server https; do
     [ -f "$out/$(basename "$test" .cpp).passed" ] || { echo "TESTS FAILED"; exit 1; }
 done
 

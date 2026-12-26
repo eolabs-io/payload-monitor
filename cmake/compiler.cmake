@@ -25,3 +25,6 @@ mcux_add_macro("-DFSL_FEATURE_PHYKSZ8081_USE_RMII50M_MODE -DENET_RXBUFF_NUM=22")
 # Put the radio's own firmware in our image, so there is only one file to flash.
 # Without this Wi-Fi builds but cannot start.
 mcux_add_macro("-DCONFIG_MONOLITHIC_WIFI=1 -DCONFIG_SOC_SERIES_RW6XX_REVISION_A2=1")
+
+# Encryption: use only what config/tls_config.h chooses.
+mcux_add_macro("-DMBEDTLS_CONFIG_FILE=\\\"tls_config.h\\\"")

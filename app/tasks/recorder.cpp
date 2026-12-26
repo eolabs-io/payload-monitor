@@ -1,7 +1,15 @@
 #include "tasks/recorder.hpp"
 
+#include <algorithm>
+
 #include "fsl_debug_console.h"
 #include "core/sampling/system_status.hpp"
+
+namespace
+{
+/* How soon a command from the server is noticed. */
+constexpr uint32_t poll_ms = 1000;
+} // namespace
 
 void Recorder::publish(const Sample &sample)
 {
@@ -10,19 +18,33 @@ void Recorder::publish(const Sample &sample)
     const bool logged         = log_.append(Sample::csv_header(), row.c_str());
     const SystemStatus status = SystemStatus::after(sample, logged, network_.link());
 
+    outbox_.add(sample, status);
     PRINTF("%sUR-108    %s\r\n", report.c_str(), logged ? "saved" : "not saved");
-    PRINTF("Wired     %s\r\nWi-Fi     %s\r\nSync      %s\r\n", network_.wired().status(), network_.wifi().status(),
-           time_.status());
+    PRINTF("Wired     %s\r\nWi-Fi     %s\r\nSync      %s\r\nServer    %s\r\n", network_.wired().status(),
+           network_.wifi().status(), time_.status(), sender_.status());
     PRINTF("Status    %s %s\r\n\r\n", status.state(), status.problem_names("", ", ").c_str());
+}
+
+/* Until the next reading is due, or the server asks for one now. */
+void Recorder::wait_for_next()
+{
+    while (!outbox_.take_sample_request())
+    {
+        const uint32_t wait_ms = schedule_.wait_ms(timer_.uptime_ms(), outbox_.sample_interval_s());
+
+        if (wait_ms == 0)
+        {
+            return;
+        }
+        vTaskDelay(pdMS_TO_TICKS(std::min(wait_ms, poll_ms)));
+    }
 }
 
 void Recorder::run()
 {
-    TickType_t woke = xTaskGetTickCount();
-
     for (;;)
     {
         publish(station_.take_sample());
-        vTaskDelayUntil(&woke, pdMS_TO_TICKS(control_.settings().sample_interval_s * 1000));
+        wait_for_next();
     }
 }

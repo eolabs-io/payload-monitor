@@ -2,31 +2,39 @@
 #define RECORDER_HPP
 
 #include "core/instruments/open_log.hpp"
-#include "core/messaging/control.hpp"
+#include "core/interfaces/timer.hpp"
+#include "core/sampling/sample_schedule.hpp"
 #include "core/sampling/station.hpp"
 #include "hal/network/network.hpp"
+#include "tasks/outbox.hpp"
 #include "tasks/rtos_task.hpp"
+#include "tasks/sender.hpp"
 #include "tasks/time_keeper.hpp"
 
-/* The task that takes samples, saves them on UR-108 and shows them on the console. */
+/* The task that takes samples, saves them on UR-108, shows them on the console and
+ * leaves them for the Sender. */
 class Recorder final : public RtosTask
 {
 public:
-    constexpr Recorder(Station &station, OpenLog &log, const Control &control, Network &network,
-                       const TimeKeeper &time)
-        : station_(station), log_(log), control_(control), network_(network), time_(time)
+    constexpr Recorder(Station &station, OpenLog &log, Outbox &outbox, Network &network, const TimeKeeper &time,
+                       const Sender &sender, const Timer &timer)
+        : station_(station), log_(log), outbox_(outbox), network_(network), time_(time), sender_(sender), timer_(timer)
     {
     }
 
 private:
     [[noreturn]] void run() override;
     void publish(const Sample &sample);
+    void wait_for_next();
 
     Station &station_;
     OpenLog &log_;
-    const Control &control_;
+    Outbox &outbox_;
     Network &network_;
     const TimeKeeper &time_;
+    const Sender &sender_;
+    const Timer &timer_;
+    SampleSchedule schedule_;
 };
 
 #endif
