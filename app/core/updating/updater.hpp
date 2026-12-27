@@ -5,6 +5,8 @@
 #include "core/interfaces/firmware_store.hpp"
 #include "core/watching/watch.hpp"
 
+#include <optional>
+
 struct FirmwareStatus
 {
     Version running;
@@ -33,8 +35,12 @@ public:
     /* The server has answered, so keep this firmware. */
     void server_reached();
 
-    /* Download firmware. If all is well it is then ready() to be started. */
-    void install(const FirmwareRelease &release);
+    /* Ask for firmware. What went wrong the last time no longer counts. */
+    void ask(const FirmwareRelease &release);
+    bool asked() const { return wanted_.has_value(); }
+
+    /* Download what was asked for. If all is well it is then ready() to be started. */
+    void install();
     bool ready() const { return ready_; }
 
     /* Restart with it. Returns only if that fails. */
@@ -49,6 +55,7 @@ private:
     FirmwareSource &source_;
     Promise &trial_;
     FirmwareStatus status_;
+    std::optional<FirmwareRelease> wanted_;
     bool ready_ = false;
 };
 

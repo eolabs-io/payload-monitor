@@ -199,8 +199,9 @@ flashed over USB again:
 
 The build also makes `build/update.bin`, the same firmware for the server to send. The board
 downloads it when told to, restarts with it, and goes back to the old one unless the new one
-reaches the server within 15 minutes. [docs/api.md](docs/api.md#firmware) has the details. The
-server cannot send updates yet, and none of this has run on a board.
+reaches the server within 15 minutes. [docs/api.md](docs/api.md#firmware) has the
+details, and the README of `payload-monitor-ui` says how to release a version and send it to a
+board. None of this has run on a board yet.
 
 `update.bin` contains the Wi-Fi password and the device key, so do not share it.
 

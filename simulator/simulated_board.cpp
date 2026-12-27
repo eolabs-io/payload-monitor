@@ -136,7 +136,8 @@ public:
         }
         else if (const auto release = control_.take_update())
         {
-            updater_.install(*release);
+            updater_.ask(*release);
+            updater_.install();
         }
     }
 

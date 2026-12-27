@@ -52,6 +52,10 @@ bool Sender::send_once()
     }
     status_ = "readings sent";
     updater_.server_reached();
+    if (const auto release = outbox_.take_update())
+    {
+        updater_.ask(*release);
+    }
     return true;
 }
 
@@ -66,15 +70,13 @@ bool Sender::update()
         updater_.start_next();
         return true;
     }
-
-    const auto release = outbox_.take_update();
-
-    if (release)
+    if (updater_.asked())
     {
         status_ = "downloading new firmware";
-        updater_.install(*release);
+        updater_.install();
+        return true;
     }
-    return release.has_value();
+    return false;
 }
 
 void Sender::run()

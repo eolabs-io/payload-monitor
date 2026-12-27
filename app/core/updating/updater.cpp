@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 namespace
 {
@@ -141,10 +142,21 @@ const char *Updater::fetch(const FirmwareRelease &release)
     return writer.problem();
 }
 
-void Updater::install(const FirmwareRelease &release)
+void Updater::ask(const FirmwareRelease &release)
 {
-    status_.problem = fetch(release);
-    ready_          = (status_.problem == nullptr);
+    wanted_         = release;
+    status_.problem = nullptr;
+}
+
+void Updater::install()
+{
+    const auto wanted = std::exchange(wanted_, std::nullopt);
+
+    if (wanted)
+    {
+        status_.problem = fetch(*wanted);
+        ready_          = (status_.problem == nullptr);
+    }
 }
 
 void Updater::start_next()

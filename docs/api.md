@@ -5,8 +5,8 @@ The board (`app/core/messaging/upload.cpp`, `app/core/messaging/control.cpp`) an
 
 Every request carries a key: `Authorization: Bearer <key>`. There are two keys:
 
-- **device key**: built into the board; may only send readings
-- **admin key**: for people; may read readings and send commands
+- **device key**: built into the board; may only send readings and download firmware
+- **admin key**: for people; may read readings, send commands and release firmware
 
 Wrong or missing key: `401`. Anything malformed: `400` with a reason, and
 nothing is saved. In both cases the board keeps its readings and tries again.
@@ -94,7 +94,15 @@ back to the old one. So an update has:
 - **failed** when `problem` says why, or when `boot` changes back to the old `version`
 
 The server must not repeat an update that failed unless someone asks, or it would go on
-forever. `problem` is `null` again after a restart.
+forever. `problem` is `null` again after a restart, and once the server has seen `done` for
+the next update. A message that still lists that command in `done` may show the older one.
+
+## `POST /v1/firmware` (admin key)
+
+The body is `build/update.bin`, as `application/octet-stream`. Reply:
+`{"version": "1.1.0", "size": 1051579}`. The version is read from the file. Sending the same
+file twice is safe; another file with the same version is refused with `409`. This only
+stores it: boards update when told to.
 
 ## `GET /v1/firmware/<version>` (device key)
 
@@ -102,15 +110,14 @@ The file `build/update.bin` of that version, exactly `size` bytes, with status `
 else means there is none. **It contains the Wi-Fi password and the device key**, so never
 serve it without checking the key.
 
-The server does not have this yet.
-
 ## `GET /v1/status` (admin key)
 
 `{"devices": [{"device": "SF1", "seen_utc_ms": 1798135402311, "state": "ok", ...}]}`: the latest status of
 each board and when it arrived, by the server's clock.
 
 A board cannot report that it is off, so the server changes `state` to
-`offline` after 3 missed calls (at least 30 seconds). The rest then shows how
+`offline` after 3 missed calls (at least 30 seconds, or 12 minutes during an update). It also
+adds the last `firmware`, if the board sent any. The rest then shows how
 it was when last heard.
 
 ## Commands
@@ -132,12 +139,17 @@ power, so when the server sees a new `boot` it sends the latest ones again.
 {"device": "SF1", "set_sample_interval_s": 10}
 ```
 
+Here `update_firmware` is only the version, such as `"1.1.0"`; the server adds the size. It
+refuses a version it does not have, one that is not newer than what the board runs, and a
+second update before the first has ended.
+
 Reply: `{"id": "cmd-17"}` (real ids are random, so one is never used twice). The board collects it within one send interval.
 
 ## `GET /v1/commands?limit=20` (admin key)
 
 `{"commands": [{"id": "cmd-17", "device": "SF1", "status": "waiting", "set_sample_interval_s": 10}]}`,
-newest first. `status` is `waiting`, `done` or `rejected`.
+newest first. `status` is `waiting`, `done` or `rejected`. An update is instead `updating` once
+the board has accepted it, and ends as `installed` or as `failed`, with a `problem`.
 
 ## `GET /v1/samples?limit=100` (admin key)
 
