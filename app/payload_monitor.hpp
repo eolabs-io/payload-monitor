@@ -10,6 +10,7 @@
 #include "core/instruments/open_log.hpp"
 #include "core/instruments/p3t1755.hpp"
 #include "core/instruments/tcs3448.hpp"
+#include "hal/board_firmware_store.hpp"
 #include "hal/board_health.hpp"
 #include "hal/board_i2c_bus.hpp"
 #include "hal/board_random.hpp"
@@ -39,6 +40,7 @@ private:
     BoardRandom random_;
     BoardHealth health_;
     BoardWatchdog watchdog_;
+    BoardFirmwareStore firmware_;
 
     P3t1755 p3t1755_{bus_};
     Bme280 bme280_{bus_, timer_};
@@ -58,12 +60,15 @@ private:
 
     Outbox outbox_{DEVICE_NAME, random_};
     HttpsServer server_{SERVER_URL, DEVICE_KEY, root_certificates, random_, time_keeper_, timer_};
-    Sender sender_{outbox_, server_, network_, time_keeper_};
+    Watched trial_{.name = "new firmware that must reach the server"};
+    Updater updater_{firmware_, server_, trial_.promise};
+    Sender sender_{outbox_, server_, updater_, network_, time_keeper_};
 
     Station station_{sensors_, timer_, time_keeper_};
     Recorder recorder_{station_, open_log_, outbox_, network_, time_keeper_, sender_, health_, timer_};
 
-    std::array<const Watched *, 3> watched_ = {&recorder_.watched(), &time_keeper_.watched(), &sender_.watched()};
+    std::array<const Watched *, 4> watched_ = {&recorder_.watched(), &time_keeper_.watched(), &sender_.watched(),
+                                               &trial_};
     Supervisor supervisor_{watched_, watchdog_};
 };
 

@@ -18,6 +18,7 @@ The board speaks HTTP/1.0 over TLS 1.2 and opens a new connection each time.
 {
   "device": "SF1",
   "boot": "8f3a21c4",
+  "firmware": {"version": "1.0.0", "on_trial": false, "problem": null},
   "status": {
     "state": "degraded", "problems": ["XT-107"], "network": "wired", "uptime_s": 1043, "clock_age_s": 42,
     "waiting": 1, "lost": 0, "sample_interval_s": 1, "send_interval_s": 10,
@@ -32,6 +33,7 @@ The board speaks HTTP/1.0 over TLS 1.2 and opens a new connection each time.
 ```
 
 - `boot`: 8 hex digits chosen at random at each power-up.
+- `firmware`: what the board runs, and how the last update went; see [Firmware](#firmware).
 - `status`: the board as it is now; see [Status](#status).
 - `samples`: oldest first, at most 20 from the board (the server accepts 100). It may
   be empty: the board also calls to collect commands.
@@ -74,6 +76,34 @@ and `network` is not a number or `null`.
 Reset causes: 1 software, 2 processor lockup, 4 watchdog, 8 debugger, 16 code
 watchdog, 32 tamper response, 64 the chip's internal reset line.
 
+## Firmware
+
+`update_firmware` tells the board to fetch a newer version. `size` is that of the file in
+bytes. `done` means only that the board will try. It then:
+
+1. waits until the server has seen `done`, because it forgets its commands when it restarts;
+2. downloads the file. It sends no messages meanwhile, for up to 10 minutes;
+3. sends the readings that came in, then restarts with the new firmware, and a new `boot`;
+4. reports the new version with `on_trial` true. Once the server has answered that, it keeps
+   the new firmware, and `on_trial` is false from then on.
+
+If the new firmware gets no answer within 15 minutes, or restarts before that, the board goes
+back to the old one. So an update has:
+
+- **worked** when `version` is the new one and `on_trial` is false
+- **failed** when `problem` says why, or when `boot` changes back to the old `version`
+
+The server must not repeat an update that failed unless someone asks, or it would go on
+forever. `problem` is `null` again after a restart.
+
+## `GET /v1/firmware/<version>` (device key)
+
+The file `build/update.bin` of that version, exactly `size` bytes, with status `200`; anything
+else means there is none. **It contains the Wi-Fi password and the device key**, so never
+serve it without checking the key.
+
+The server does not have this yet.
+
 ## `GET /v1/status` (admin key)
 
 `{"devices": [{"device": "SF1", "seen_utc_ms": 1798135402311, "state": "ok", ...}]}`: the latest status of
@@ -90,6 +120,7 @@ it was when last heard.
 | `set_sample_interval_s` | whole number, 1 to 3600 | 1 |
 | `set_send_interval_s` | whole number, 1 to 3600 | 10 |
 | `sample_now` | `true` | |
+| `update_firmware` | `{"version": "1.1.0", "size": 1051579}` | |
 
 A command may hold several actions. The board carries out all of them or, if
 any is unknown or out of range, none. It forgets its settings when it loses

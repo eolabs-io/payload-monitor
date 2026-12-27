@@ -16,6 +16,7 @@ include(${SdkRootDirPath}/CMakeLists.txt)
 include(board/board_files.cmake)
 include(app/app_files.cmake)
 mcux_add_include(INCLUDES config)
+include(cmake/updates.cmake)
 include(cmake/compiler.cmake)
 include(cmake/linker.cmake)
 

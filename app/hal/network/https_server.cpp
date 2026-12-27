@@ -10,13 +10,14 @@ namespace
 {
 constexpr timeval silence_max = {.tv_sec = 15};
 /* Once connected, however busy the server keeps us. */
-constexpr int64_t conversation_max_ms = 120000;
+constexpr int64_t post_max_ms = 120000;
 
 /* A connection to a server, closed when this goes. */
 class Socket
 {
 public:
-    Socket(const ServerUrl &url, const Timer &timer) : timer_(timer)
+    /* Of no more use max_ms after it connects. */
+    Socket(const ServerUrl &url, const Timer &timer, int64_t max_ms) : timer_(timer)
     {
         const addrinfo wanted = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM};
         addrinfo *found       = nullptr;
@@ -31,7 +32,7 @@ public:
                      (setsockopt(number_, SOL_SOCKET, SO_SNDTIMEO, &silence_max, sizeof silence_max) == 0) &&
                      (connect(number_, found->ai_addr, found->ai_addrlen) == 0);
         freeaddrinfo(found);
-        end_ms_ = timer_.uptime_ms() + conversation_max_ms;
+        end_ms_ = timer_.uptime_ms() + max_ms;
     }
 
     ~Socket()
@@ -187,6 +188,12 @@ bool HttpsServer::start()
     return true;
 }
 
+/* Read more of the reply, after the `size` bytes there are. Not more than 0 at the end. */
+int HttpsServer::read(mbedtls_ssl_context &tls, size_t size)
+{
+    return mbedtls_ssl_read(&tls, reinterpret_cast<unsigned char *>(&reply_[size]), reply_.size() - size);
+}
+
 /* The server hangs up after its reply. One cut short is not valid JSON, so it
  * does not matter whether the server said goodbye first, and many do not. */
 std::optional<HttpReply> HttpsServer::read_reply(mbedtls_ssl_context &tls)
@@ -200,7 +207,7 @@ std::optional<HttpReply> HttpsServer::read_reply(mbedtls_ssl_context &tls)
         {
             return fail("the reply was too long");
         }
-        received = mbedtls_ssl_read(&tls, reinterpret_cast<unsigned char *>(&reply_[size]), reply_.size() - size);
+        received = read(tls, size);
         size += (received > 0) ? received : 0;
     } while (received > 0);
 
@@ -208,40 +215,107 @@ std::optional<HttpReply> HttpsServer::read_reply(mbedtls_ssl_context &tls)
     return reply ? reply : fail("no answer");
 }
 
-std::optional<HttpReply> HttpsServer::talk(mbedtls_ssl_context &tls, std::string_view body)
+/* Pass on what follows the headers. The sink knows how long it should be. */
+bool HttpsServer::read_file(mbedtls_ssl_context &tls, ByteSink &sink)
 {
-    const auto head  = samples_request_head(*url_, key_, body.size());
-    const int result = mbedtls_ssl_handshake(&tls);
+    std::optional<HttpReply> reply;
+    size_t size = 0;
 
-    if (result != 0)
+    while (!reply)
     {
-        return fail((result == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED) ? "the server's certificate is not trusted"
-                                                                    : "could not agree on encryption");
+        const int received = (size < reply_.size()) ? read(tls, size) : 0;
+
+        if (received <= 0)
+        {
+            fail("no answer");
+            return false;
+        }
+        size += received;
+        reply = HttpReply::parse({reply_.data(), size});
     }
-    if (!send_all(tls, head.c_str()) || !send_all(tls, body))
+    if (reply->status != 200)
     {
-        return fail("the connection was lost");
+        fail("the server does not have this firmware");
+        return false;
     }
-    return read_reply(tls);
+    for (std::string_view part = reply->body;;)
+    {
+        if (!sink.take({reinterpret_cast<const uint8_t *>(part.data()), part.size()}))
+        {
+            return false;
+        }
+        const int received = read(tls, 0);
+        if (received == MBEDTLS_ERR_NET_RECV_FAILED)
+        {
+            fail("the connection was lost");
+            return false;
+        }
+        if (received <= 0)
+        {
+            return true;
+        }
+        part = {reply_.data(), static_cast<size_t>(received)};
+    }
 }
 
-std::optional<HttpReply> HttpsServer::post(std::string_view body)
+/* Connect, check the server's certificate and then talk(tls). False, and why, if any
+ * of it fails or it takes longer than max_ms. */
+template <typename Talk>
+bool HttpsServer::converse(int64_t max_ms, Talk talk)
 {
-    Socket connection(*url_, timer_);
+    Socket connection(*url_, timer_, max_ms);
     TlsSession session;
 
     if (!connection.connected())
     {
-        return fail("cannot reach the server");
+        fail("cannot reach the server");
+        return false;
     }
     if ((mbedtls_ssl_setup(&session.tls(), &settings_) != 0) ||
         (mbedtls_ssl_set_hostname(&session.tls(), url_->host.c_str()) != 0))
     {
-        return fail("not enough memory");
+        fail("not enough memory");
+        return false;
     }
     mbedtls_ssl_set_bio(&session.tls(), &connection, Socket::send_some, Socket::receive_some, nullptr);
-    const auto reply = talk(session.tls(), body);
 
-    /* Whatever failed, this is why. */
-    return (!reply && connection.out_of_time()) ? fail("the server took too long") : reply;
+    const int result = mbedtls_ssl_handshake(&session.tls());
+    if (result != 0)
+    {
+        fail((result == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED) ? "the server's certificate is not trusted"
+                                                             : "could not agree on encryption");
+    }
+    const bool done = (result == 0) && talk(session.tls());
+
+    if (!done && connection.out_of_time())
+    {
+        fail("the server took too long"); /* whatever failed, this is why */
+    }
+    return done;
+}
+
+std::optional<HttpReply> HttpsServer::post(std::string_view body)
+{
+    const auto head = samples_request_head(*url_, key_, body.size());
+    std::optional<HttpReply> reply;
+
+    (void)converse(post_max_ms, [&](mbedtls_ssl_context &tls) {
+        reply = (send_all(tls, head.c_str()) && send_all(tls, body)) ? read_reply(tls) : fail("the connection was lost");
+        return reply.has_value();
+    });
+    return reply;
+}
+
+bool HttpsServer::download(const Version &version, ByteSink &sink)
+{
+    const auto head = firmware_request_head(*url_, key_, version);
+
+    return converse(download_max_ms, [&](mbedtls_ssl_context &tls) {
+        if (!send_all(tls, head.c_str()))
+        {
+            fail("the connection was lost");
+            return false;
+        }
+        return read_file(tls, sink);
+    });
 }

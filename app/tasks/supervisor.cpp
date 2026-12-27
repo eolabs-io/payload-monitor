@@ -15,7 +15,7 @@ void Supervisor::run()
 
         if (late != nullptr)
         {
-            PRINTF("Restarting soon: %s stopped responding\r\n", late);
+            PRINTF("Restarting soon: %s ran out of time\r\n", late);
         }
         vTaskDelay(pdMS_TO_TICKS(check_ms));
     }

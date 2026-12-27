@@ -24,6 +24,10 @@ void PayloadMonitor::run()
 
     watchdog_.start(); /* first, so that it also covers what follows */
     cJSON_InitHooks(&memory);
+    firmware_.start();
+    updater_.start(0);
+    PRINTF("Firmware  %s%s\r\n", updater_.status().running.text().c_str(),
+           updater_.status().on_trial ? ", on trial until it reaches the server" : "");
     bus_.start();
     health_.start();
     if (!outbox_.start())

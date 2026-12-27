@@ -50,7 +50,7 @@ run_https_tests() {
     (cd "$out/mbedtls" && printf '%s\0' "$mbedtls"/library/*.c | xargs -0 -P 8 -n 8 cc -O1 -w "$@" -c) &&
         $cxx $warnings -g -fsanitize=address,undefined -fno-sanitize-recover=all \
             "$@" -Iapp app/hal/network/https_server.cpp app/core/messaging/http.cpp \
-            app/core/messaging/server_url.cpp app/core/sampling/format.cpp \
+            app/core/messaging/server_url.cpp app/core/sampling/format.cpp app/core/updating/version.cpp \
             tests/hal/network/post_over_https.cpp "$out"/mbedtls/*.o -o "$out/post_over_https" &&
         POST_OVER_HTTPS="$out/post_over_https" python3 -B tests/hal/network/test_https_server.py &&
         touch "$out/https.passed"

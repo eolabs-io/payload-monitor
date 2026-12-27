@@ -24,8 +24,9 @@ public:
     bool take_sample_request();
 
     /* For the Sender. A message lasts until the next one is built. */
-    std::string_view build(const UtcClock &clock);
+    std::string_view build(const UtcClock &clock, const FirmwareStatus &firmware);
     bool accept(std::string_view reply);
+    std::optional<FirmwareRelease> take_update();
     bool has_full_batch() const;
     uint32_t send_interval_s() const;
 

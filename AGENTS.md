@@ -12,7 +12,7 @@ do not say they are C go through `app/hal/network/nxp_network.hpp` or `extern "C
   objects are given what they use in their constructor. The only global object is
   `payload_monitor`. Free functions are for stateless helpers and C callbacks.
 - `app/core/` reaches hardware through interfaces (`I2cBus`, `Timer`, `Connection`,
-  `TimeServer`, `UtcSource`, `Watchdog`). A new sensor derives from `Sensor` and joins the
+  `TimeServer`, `UtcSource`, `Watchdog`, `FirmwareStore`, `FirmwareSource`). A new sensor derives from `Sensor` and joins the
   list in `app/payload_monitor.hpp`.
 - Something that may be missing is a `std::optional`, not a flag and a value.
 - A task waits with `sleep_ms`, and calls `promise_within` before anything that may take

@@ -40,6 +40,15 @@ void Upload::append_or_null(const char *name, std::optional<uint32_t> value)
     }
 }
 
+void Upload::append_firmware(const FirmwareStatus &firmware)
+{
+    const char *quote = (firmware.problem != nullptr) ? "\"" : "";
+
+    json_.append(",\"firmware\":{\"version\":\"%s\",\"on_trial\":%s,\"problem\":%s%s%s}", firmware.running.text().c_str(),
+                 firmware.on_trial ? "true" : "false", quote, (firmware.problem != nullptr) ? firmware.problem : "null",
+                 quote);
+}
+
 void Upload::append_status(const SystemStatus &status)
 {
     const Settings &settings = control_.settings();
@@ -79,12 +88,13 @@ void Upload::append_results(const char *name, bool rejected)
     json_.append("]");
 }
 
-void Upload::build(const UtcClock &clock, const SystemStatus &status)
+void Upload::build(const UtcClock &clock, const SystemStatus &status, const FirmwareStatus &firmware)
 {
     const uint32_t wanted = std::min(queue_.count(), batch_max);
 
     json_.clear();
     json_.append("{\"device\":\"%s\",\"boot\":\"%s\"", id_.device, id_.boot);
+    append_firmware(firmware);
     append_status(status);
     json_.append(",\"samples\":[");
     next_sequence_ = queue_.oldest();

@@ -115,10 +115,10 @@ promises they make about when they will next be heard from:
 |---|---|
 | Recorder (sensors, microSD, console) | 1 minute, plus up to 1 second between readings |
 | TimeKeeper (network, time) | 5 minutes while it syncs, because joining Wi-Fi can be slow; otherwise 90 seconds |
-| Sender (our server) | 5 minutes while it sends; otherwise 1 minute more than the send interval |
+| Sender (our server) | 5 minutes while it sends; 12 minutes while it downloads firmware; otherwise 1 minute more than the send interval |
 
 The console names the task that stopped, and the restart comes about 10 seconds
-later. If the Supervisor itself cannot run, the chip restarts too. The bootloader starts the
+later. New firmware that must still reach the server is watched in the same way. If the Supervisor itself cannot run, the chip restarts too. The bootloader starts the
 watchdog, so this also covers firmware that hangs before it gets that far. The next status
 then has the cause `watchdog` ([docs/api.md](docs/api.md)). Readings that were
 waiting to be sent are lost; the microSD card has them.
@@ -144,6 +144,7 @@ None of this has run on a board yet. A debugger that pauses the chip for more th
         sampling/           readings: taking, holding and formatting them
         timekeeping/        UTC from a time server
         messaging/          messages to and from our server
+        updating/           replacing the firmware
         watching/           noticing that a task has hung
       hal/                  the same interfaces, built on NXP's drivers
         network/            the wired port, Wi-Fi, time server and our server
@@ -178,7 +179,7 @@ Output: `build/install.bin`, the bootloader and the signed firmware in one file.
 ## Bootloader and signing
 
 The chip starts NXP's bootloader (MCUboot, from the SDK), which starts the firmware only if
-it was signed with our key. This prepares for updates over the network, which do not work yet.
+it was signed with our key.
 
 | Address | Size | What |
 |---|---|---|
@@ -193,6 +194,15 @@ only be changed over USB, and anyone who has it can sign firmware for them. Its 
 flashed over USB again:
 
     scripts/signing_key.sh
+
+### Updates over the network
+
+The build also makes `build/update.bin`, the same firmware for the server to send. The board
+downloads it when told to, restarts with it, and goes back to the old one unless the new one
+reaches the server within 15 minutes. [docs/api.md](docs/api.md#firmware) has the details. The
+server cannot send updates yet, and none of this has run on a board.
+
+`update.bin` contains the Wi-Fi password and the device key, so do not share it.
 
 The version is in `config/version.txt`. Of two firmwares the bootloader starts the one with
 the higher version, so raise it for every release.

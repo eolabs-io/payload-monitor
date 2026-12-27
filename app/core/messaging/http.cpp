@@ -2,16 +2,36 @@
 
 #include <charconv>
 
-Text<512> samples_request_head(const ServerUrl &url, const char *key, size_t body_size)
+namespace
+{
+/* The part that every request starts with. */
+Text<512> request_head(const char *method, const ServerUrl &url, const char *path, const char *key)
 {
     const std::string_view port = url.port.c_str();
     const bool usual_port       = (port == "443");
     Text<512> head;
 
-    head.append("POST %s/v1/samples HTTP/1.0\r\nHost: %s%s%s\r\n", url.path.c_str(), url.host.c_str(),
-                usual_port ? "" : ":", usual_port ? "" : port.data());
-    head.append("Authorization: Bearer %s\r\nContent-Type: application/json\r\nContent-Length: %lu\r\n\r\n", key,
-                static_cast<unsigned long>(body_size));
+    head.append("%s %s/v1/%s HTTP/1.0\r\nHost: %s%s%s\r\nAuthorization: Bearer %s\r\n", method, url.path.c_str(), path,
+                url.host.c_str(), usual_port ? "" : ":", usual_port ? "" : port.data(), key);
+    return head;
+}
+} // namespace
+
+Text<512> samples_request_head(const ServerUrl &url, const char *key, size_t body_size)
+{
+    auto head = request_head("POST", url, "samples", key);
+
+    head.append("Content-Type: application/json\r\nContent-Length: %lu\r\n\r\n", static_cast<unsigned long>(body_size));
+    return head;
+}
+
+Text<512> firmware_request_head(const ServerUrl &url, const char *key, const Version &version)
+{
+    Text<32> path;
+
+    path.append("firmware/%s", version.text().c_str());
+    auto head = request_head("GET", url, path.c_str(), key);
+    head.append("\r\n");
     return head;
 }
 

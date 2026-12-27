@@ -26,6 +26,15 @@ static void test_a_request_keeps_the_port_and_path(void)
     TEST_ASSERT_TRUE(head.starts_with("POST /board/v1/samples HTTP/1.0\r\nHost: example.com:8443\r\n"));
 }
 
+static void test_firmware_is_asked_for_by_version(void)
+{
+    TEST_ASSERT_EQUAL_STRING("GET /board/v1/firmware/1.3.0 HTTP/1.0\r\n"
+                             "Host: example.com\r\n"
+                             "Authorization: Bearer secret\r\n\r\n",
+                             firmware_request_head(*ServerUrl::parse("https://example.com/board"), "secret", {1, 3, 0})
+                                 .c_str());
+}
+
 static void expect(const char *text, int status, const char *body)
 {
     const auto reply = HttpReply::parse(text);
@@ -58,6 +67,7 @@ int main(void)
     UnityBegin();
     RUN_EXAMPLE(test_a_request_names_the_server_the_key_and_the_size, __LINE__);
     RUN_EXAMPLE(test_a_request_keeps_the_port_and_path, __LINE__);
+    RUN_EXAMPLE(test_firmware_is_asked_for_by_version, __LINE__);
     RUN_EXAMPLE(test_a_reply_has_a_status_and_a_body, __LINE__);
     RUN_EXAMPLE(test_refuses_what_is_not_a_whole_reply, __LINE__);
     return UnityEnd();

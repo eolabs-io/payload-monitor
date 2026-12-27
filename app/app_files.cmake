@@ -21,7 +21,10 @@ mcux_add_source(
             core/sampling/system_status.cpp
             core/timekeeping/ntp.cpp
             core/timekeeping/time_sync.cpp
+            core/updating/updater.cpp
+            core/updating/version.cpp
             core/watching/watch.cpp
+            hal/board_firmware_store.cpp
             hal/board_health.cpp
             hal/board_i2c_bus.cpp
             hal/board_random.cpp

@@ -3,6 +3,7 @@
 
 #include <array>
 
+#include "core/interfaces/firmware_source.hpp"
 #include "core/interfaces/random_source.hpp"
 #include "core/interfaces/timer.hpp"
 #include "core/interfaces/utc_source.hpp"
@@ -13,7 +14,7 @@
 
 /* Our server on the internet. Nothing, not even the key, is sent to it before its
  * certificate has been checked. There can be only one, used by one task. */
-class HttpsServer
+class HttpsServer final : public FirmwareSource
 {
 public:
     /* `roots` is the certificates we trust, as PEM text with its final zero. */
@@ -29,18 +30,25 @@ public:
     /* Send readings and wait for the reply, which lasts until the next call. */
     std::optional<HttpReply> post(std::string_view body);
 
+    /* May take download_max_ms and a minute more. */
+    static constexpr uint32_t download_max_ms = 600000;
+    bool download(const Version &version, ByteSink &sink) override;
+
     /* UTC in seconds since 1970, or 0 (so that every certificate is refused) if it
      * is not known. */
     static time_t utc_now();
 
     /* Why the last call failed. */
-    const char *problem() const { return problem_; }
+    const char *problem() const override { return problem_; }
 
 private:
     static int fill_random(void *self, unsigned char *bytes, size_t size, size_t *filled);
     bool set_up_tls();
-    std::optional<HttpReply> talk(mbedtls_ssl_context &tls, std::string_view body);
+    template <typename Talk>
+    bool converse(int64_t max_ms, Talk talk);
+    int read(mbedtls_ssl_context &tls, size_t size);
     std::optional<HttpReply> read_reply(mbedtls_ssl_context &tls);
+    bool read_file(mbedtls_ssl_context &tls, ByteSink &sink);
     std::nullopt_t fail(const char *problem);
 
     /* Mbed TLS's request for the time has no room for an object. */

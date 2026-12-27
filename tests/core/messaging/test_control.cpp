@@ -139,6 +139,51 @@ static void test_a_command_is_carried_out_whole_or_not_at_all(void)
     expect_rejected(",\"set_sample_interval_s\":5,\"sample_now\":true,\"set_send_interval_s\":0");
 }
 
+static void test_an_update_waits_until_the_server_knows_its_command_arrived(void)
+{
+    handle("[{\"id\":\"c1\",\"update_firmware\":{\"version\":\"1.3.0\",\"size\":1429059}}]");
+    expect_done("c1");
+    TEST_ASSERT_FALSE(control.take_update().has_value());
+    control.results_delivered();
+    const auto update = control.take_update();
+    TEST_ASSERT_TRUE(update.has_value());
+    TEST_ASSERT_EQUAL_STRING("1.3.0", update->version.text().c_str());
+    TEST_ASSERT_EQUAL_UINT32(1429059, update->size);
+    control.results_delivered();
+    TEST_ASSERT_FALSE(control.take_update().has_value()); /* taken once */
+}
+
+static void test_an_update_waits_while_other_messages_are_sent(void)
+{
+    handle("[{\"id\":\"c1\",\"update_firmware\":{\"version\":\"1.3.0\",\"size\":1}}]");
+    control.results_delivered();
+    control.results_delivered();
+    TEST_ASSERT_TRUE(control.take_update().has_value());
+}
+
+static void test_the_last_update_asked_for_counts(void)
+{
+    handle("[{\"id\":\"c1\",\"update_firmware\":{\"version\":\"1.3.0\",\"size\":1}},"
+           "{\"id\":\"c2\",\"update_firmware\":{\"version\":\"1.4.0\",\"size\":1}}]");
+    control.results_delivered();
+    TEST_ASSERT_EQUAL_STRING("1.4.0", control.take_update()->version.text().c_str());
+}
+
+static void test_rejects_an_update_it_does_not_understand(void)
+{
+    expect_rejected(",\"update_firmware\":true");
+    expect_rejected(",\"update_firmware\":{}");
+    expect_rejected(",\"update_firmware\":{\"version\":\"1.3.0\"}");
+    expect_rejected(",\"update_firmware\":{\"size\":5}");
+    expect_rejected(",\"update_firmware\":{\"version\":\"1.3\",\"size\":5}");
+    expect_rejected(",\"update_firmware\":{\"version\":13,\"size\":5}");
+    expect_rejected(",\"update_firmware\":{\"version\":\"1.3.0\",\"size\":0}");
+    expect_rejected(",\"update_firmware\":{\"version\":\"1.3.0\",\"size\":1.5}");
+    expect_rejected(",\"update_firmware\":{\"version\":\"1.3.0\",\"size\":1e99}");
+    control.results_delivered();
+    TEST_ASSERT_FALSE(control.take_update().has_value());
+}
+
 static void test_ignores_commands_it_could_not_answer(void)
 {
     expect_ignored("[{\"set_sample_interval_s\":5}]");
@@ -204,6 +249,10 @@ int main(void)
     RUN_EXAMPLE(test_rejects_bad_values, __LINE__);
     RUN_EXAMPLE(test_rejects_what_it_does_not_know, __LINE__);
     RUN_EXAMPLE(test_a_command_is_carried_out_whole_or_not_at_all, __LINE__);
+    RUN_EXAMPLE(test_an_update_waits_until_the_server_knows_its_command_arrived, __LINE__);
+    RUN_EXAMPLE(test_an_update_waits_while_other_messages_are_sent, __LINE__);
+    RUN_EXAMPLE(test_the_last_update_asked_for_counts, __LINE__);
+    RUN_EXAMPLE(test_rejects_an_update_it_does_not_understand, __LINE__);
     RUN_EXAMPLE(test_ignores_commands_it_could_not_answer, __LINE__);
     RUN_EXAMPLE(test_accepts_every_kind_of_id, __LINE__);
     RUN_EXAMPLE(test_a_repeated_command_is_not_carried_out_again, __LINE__);

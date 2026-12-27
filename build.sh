@@ -37,4 +37,8 @@ imgtool sign --key "$SIGNING_KEY" --version "$(cat "$app/config/version.txt")" -
     "$out/firmware/payload_monitor.bin" "$signed"
 imgtool verify -k "$SIGNING_KEY" "$signed"
 python3 -B "$app/scripts/install_image.py" "$out/bootloader/bootloader.bin" "$signed" "$out/install.bin"
-echo "Flash $out/install.bin at 0x08000000"
+
+# The same firmware for the server to send: smaller, and not yet marked as good.
+imgtool sign --key "$SIGNING_KEY" --version "$(cat "$app/config/version.txt")" --align 4 \
+    --header-size 0x400 --pad-header --slot-size 0x200000 "$out/firmware/payload_monitor.bin" "$out/update.bin"
+echo "Flash $out/install.bin at 0x08000000, or send $out/update.bin over the network"

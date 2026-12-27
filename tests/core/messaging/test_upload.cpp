@@ -28,12 +28,14 @@ static SampleQueue queue;
 static Control control;
 static Upload upload{id, queue, control};
 static SystemStatus status;
+static FirmwareStatus firmware;
 
 extern "C" void setUp(void)
 {
     queue = SampleQueue{};
     status = SystemStatus{.network = NetworkLink::wired, .uptime_s = 61, .clock_age_s = 42};
     control = Control{};
+    firmware = {.running = {1, 2, 3}};
 }
 extern "C" void tearDown(void) {}
 
@@ -45,7 +47,7 @@ static void push(const Sample *sample, unsigned times)
     }
 }
 
-static void build(void) { upload.build(utc, status); }
+static void build(void) { upload.build(utc, status, firmware); }
 
 static bool accept(const char *reply)
 {
@@ -57,7 +59,7 @@ static void test_a_request_has_every_reading(void)
     push(&full, 1);
     build();
     TEST_ASSERT_EQUAL_STRING(
-        "{\"device\":\"SF1\",\"boot\":\"8f3a21c4\",\"status\":{\"state\":\"ok\",\"problems\":[],\"network\":\"wired\",\"uptime_s\":61,\"clock_age_s\":42,"
+        "{\"device\":\"SF1\",\"boot\":\"8f3a21c4\",\"firmware\":{\"version\":\"1.2.3\",\"on_trial\":false,\"problem\":null},\"status\":{\"state\":\"ok\",\"problems\":[],\"network\":\"wired\",\"uptime_s\":61,\"clock_age_s\":42,"
         "\"waiting\":1,\"lost\":0,\"sample_interval_s\":1,\"send_interval_s\":10,"
         "\"reset_causes\":0,\"chip_degC\":null,\"memory_free_min_bytes\":0,\"stack_free_min_bytes\":null},"
         "\"samples\":[{\"id\":\"SF1-8f3a21c4-0\",\"utc_ms\":1798135401007,"
@@ -94,7 +96,7 @@ static void test_a_request_without_readings_still_asks_for_commands(void)
 {
     build();
     TEST_ASSERT_EQUAL_STRING(
-        "{\"device\":\"SF1\",\"boot\":\"8f3a21c4\",\"status\":{\"state\":\"ok\",\"problems\":[],\"network\":\"wired\",\"uptime_s\":61,\"clock_age_s\":42,"
+        "{\"device\":\"SF1\",\"boot\":\"8f3a21c4\",\"firmware\":{\"version\":\"1.2.3\",\"on_trial\":false,\"problem\":null},\"status\":{\"state\":\"ok\",\"problems\":[],\"network\":\"wired\",\"uptime_s\":61,\"clock_age_s\":42,"
         "\"waiting\":0,\"lost\":0,\"sample_interval_s\":1,\"send_interval_s\":10,"
         "\"reset_causes\":0,\"chip_degC\":null,\"memory_free_min_bytes\":0,\"stack_free_min_bytes\":null},"
         "\"samples\":[],\"done\":[],\"rejected\":[]}",
@@ -128,6 +130,14 @@ static void test_the_status_has_the_health_of_the_chip(void)
                                          "\"chip_degC\":38.795,\"memory_free_min_bytes\":51234,"
                                          "\"stack_free_min_bytes\":512},"
                                          "\"samples\":[") != NULL);
+}
+
+static void test_a_request_says_how_an_update_went(void)
+{
+    firmware = {.running = {1, 3, 0}, .on_trial = true, .problem = "the connection was lost"};
+    build();
+    TEST_ASSERT_TRUE(strstr(upload.json(), "\"firmware\":{\"version\":\"1.3.0\",\"on_trial\":true,"
+                                         "\"problem\":\"the connection was lost\"},") != NULL);
 }
 
 static void test_sends_a_long_queue_in_batches(void)
@@ -237,6 +247,7 @@ static void test_the_largest_request_fits(void)
     health.tightest_stack->task.append("1234567890123456789");
     status = SystemStatus::after(nothing, false, NetworkLink::wired, health);
     status.uptime_s = UINT32_MAX;
+    firmware = {.running = {255, 255, 65535}, .problem = "a problem that is described in as many as sixty-four characters"};
 
     for (unsigned band = 0; band < LightSpectrum::bands; band++)
     {
@@ -252,7 +263,7 @@ static void test_the_largest_request_fits(void)
         cJSON_Delete(commands);
     }
     static Upload upload{longest, queue, control};
-    upload.build(utc, status);
+    upload.build(utc, status, firmware);
     TEST_ASSERT_EQUAL_INT32(Upload::batch_max, upload.count());
     cJSON *parsed = cJSON_Parse(upload.json());
     TEST_ASSERT_TRUE(parsed != NULL);
@@ -269,6 +280,7 @@ int main(void)
     RUN_EXAMPLE(test_a_request_without_readings_still_asks_for_commands, __LINE__);
     RUN_EXAMPLE(test_the_status_names_problems_and_the_backlog, __LINE__);
     RUN_EXAMPLE(test_the_status_has_the_health_of_the_chip, __LINE__);
+    RUN_EXAMPLE(test_a_request_says_how_an_update_went, __LINE__);
     RUN_EXAMPLE(test_sends_a_long_queue_in_batches, __LINE__);
     RUN_EXAMPLE(test_an_unsaved_batch_is_sent_again_with_the_same_ids, __LINE__);
     RUN_EXAMPLE(test_readings_taken_while_sending_are_kept, __LINE__);

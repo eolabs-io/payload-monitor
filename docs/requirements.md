@@ -48,7 +48,7 @@ requirement has no evidence. It cannot tell whether the evidence is good enough.
 | R-12 | Nothing is sent, not even the key, until the server's certificate has been checked. | `test_https_server::test_nothing_is_sent_when_the_certificate_is_refused`<br>`test_https_server::test_refuses_a_certificate_from_a_stranger`<br>`test_https_server::test_refuses_a_certificate_for_another_name`<br>`test_https_server::test_refuses_a_certificate_outside_its_dates`<br>`test_https_server::test_refuses_every_certificate_until_the_time_is_known`<br>`test_server_url::test_the_key_is_never_sent_without_encryption` | B-08 |
 | R-13 | Readings wait until the server has confirmed them, and are never counted twice. | `test_upload::test_an_unsaved_batch_is_sent_again_with_the_same_ids`<br>`test_upload::test_readings_taken_while_sending_are_kept`<br>`test_simulate::test_a_lost_reply_causes_no_gaps_or_repeats` | B-08 |
 | R-14 | When too many readings wait, only the oldest are dropped, and the server is told how many. | `test_sample_queue::test_a_full_queue_drops_only_the_oldest`<br>`test_upload::test_the_status_names_problems_and_the_backlog` | not needed |
-| R-15 | A server that is slow, broken or gone cannot hold the board for more than a few minutes. | `test_https_server::test_gives_up_on_a_conversation_that_takes_too_long`<br>`test_https_server::test_a_reply_must_be_whole_and_fit`<br>`test_https_server::test_says_when_the_server_cannot_be_reached` | B-08 |
+| R-15 | A server that is slow, broken or gone cannot hold the board for more than a few minutes, or 10 for a firmware download. | `test_https_server::test_gives_up_on_a_conversation_that_takes_too_long`<br>`test_https_server::test_a_reply_must_be_whole_and_fit`<br>`test_https_server::test_says_when_the_server_cannot_be_reached` | B-08 |
 
 ## Commands
 
@@ -87,6 +87,16 @@ requirement has no evidence. It cannot tell whether the evidence is good enough.
 | R-31 | Firmware that hangs before it starts the watchdog is restarted. | none | B-12 |
 | R-32 | New firmware that has not been marked as good is erased at the next start, and the firmware before it runs again. | none | B-13 |
 
+## Updates over the network
+
+| Id | The board must do this | Tests | Board checks |
+|---|---|---|---|
+| R-33 | The server can replace the firmware with a newer version, and never with an older one. | `test_updater::test_new_firmware_is_written_whole_and_waits_to_be_started`<br>`test_updater::test_only_newer_firmware_is_installed`<br>`test_https_server::test_downloads_firmware`<br>`test_simulate::test_new_firmware_starts_on_trial_and_is_kept_once_it_reaches_the_server` | B-14 |
+| R-34 | A download that is cut short, too big or something else is not started, and the server is told why. | `test_updater::test_a_file_of_another_size_is_refused`<br>`test_updater::test_a_file_that_is_something_else_is_refused`<br>`test_updater::test_the_largest_firmware_fits`<br>`test_updater::test_a_lost_connection_is_reported_and_can_be_tried_again`<br>`test_updater::test_broken_flash_is_reported`<br>`test_simulate::test_an_update_that_fails_is_reported_and_changes_nothing` | B-15 |
+| R-35 | New firmware that does not reach the server within 15 minutes is given up. | `test_updater::test_new_firmware_must_reach_the_server_in_time`<br>`test_updater::test_new_firmware_that_reaches_the_server_is_kept`<br>`test_updater::test_the_trial_goes_on_if_the_flash_cannot_be_written` | B-16 |
+| R-36 | A command to update is confirmed before the update starts, so that the restart does not repeat it. | `test_control::test_an_update_waits_until_the_server_knows_its_command_arrived` | not needed |
+| R-37 | Readings go on, with the right time, during a download. | none | B-17 |
+
 ## Board checks
 
 Fill in the result, the date and the commit. Keep failed results and add what was done
@@ -107,3 +117,7 @@ about them.
 | B-11 | Install firmware signed with another key, then firmware with one byte changed. | The bootloader refuses both. | waiting for the board |
 | B-12 | In a test build, hang at the start of `main`. | A restart about 10 seconds later, again and again. | waiting for the board |
 | B-13 | Write signed firmware with a higher version, made with `--pad` but not `--confirm`, to `0x08240000`, and restart twice. | It runs once; then the bootloader erases it and the first firmware runs. | waiting for the board |
+| B-14 | Update over the wired port, then again to a third version over Wi-Fi, so that both places in flash are used. | Each new version runs, and `on_trial` becomes false. | waiting for the board |
+| B-15 | During a download, pull the cable; then try again and cut the power. | The old firmware runs on, or starts again, and a later update works. | waiting for the board |
+| B-16 | Update to firmware with a wrong `SERVER_URL`. | After about 15 minutes the board restarts with the old firmware. | waiting for the board |
+| B-17 | Ask for an update that fails at the end (a `size` one too big), and compare the board's UTC with a computer's before the next sync. | No reading is missing for more than 2 seconds, and UTC is right within 50 ms. | waiting for the board |

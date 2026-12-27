@@ -46,6 +46,10 @@ class Canned(http.server.BaseHTTPRequestHandler):
         self.server.received.append((self.requestline, self.headers["Authorization"], body))
         self.wfile.write(self.server.reply)
 
+    def do_GET(self):
+        self.server.received.append((self.requestline, self.headers["Authorization"]))
+        self.wfile.write(self.server.reply)
+
     def log_message(self, *arguments):
         pass
 
@@ -85,10 +89,10 @@ class HttpsServerTest(unittest.TestCase):
     def path(self, name):
         return os.path.join(self.folder, name)
 
-    def post(self, url, key=KEY, roots="root.pem", utc_s=None, **environment):
-        """Sends UPLOAD twice. Returns the outcome, which must be the same both times."""
+    def post(self, url, *version, key=KEY, roots="root.pem", utc_s=None, **environment):
+        """Sends UPLOAD, or downloads that version, twice. Returns the outcome, which must be the same both times."""
         utc_s = int(time.time()) if utc_s is None else utc_s
-        done = subprocess.run([PROGRAM, url, key, self.path(roots), str(utc_s)], input=UPLOAD, text=True, timeout=60,
+        done = subprocess.run([PROGRAM, url, key, self.path(roots), str(utc_s), *version], input=UPLOAD, text=True, timeout=60,
                               capture_output=True, env=dict(os.environ, **environment))
         self.assertEqual((0, ""), (done.returncode, done.stderr))
         outcomes = done.stdout.splitlines()
@@ -144,6 +148,38 @@ class HttpsServerTest(unittest.TestCase):
 
     def test_gives_up_on_a_conversation_that_takes_too_long(self):
         self.assertEqual("the server took too long", self.post(self.serve(), SLOW_NETWORK="1"))
+
+    def test_downloads_firmware(self):
+        head = b"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\n\r\n"
+        for size in (0, 1, 8192 - len(head), 8193, 300000):
+            file = (bytes(range(251)) * 1200)[:size]
+            self.assertEqual("ok %d %d" % (size, self.sum(file)), self.post(self.serve(head + file), "1.3.0"))
+            self.assertEqual([("GET /v1/firmware/1.3.0 HTTP/1.0", "Bearer " + KEY)] * 2, self.received)
+
+    def sum(self, file):
+        total = 0
+        for byte in file:
+            total = (total * 31 + byte) % 2**32
+        return total
+
+    def test_downloads_only_from_a_server_that_has_the_firmware(self):
+        missing = self.serve(b"HTTP/1.1 404 Not Found\r\n\r\nnothing here")
+        self.assertEqual("the server does not have this firmware 0 0", self.post(missing, "1.3.0"))
+        self.assertEqual("no answer 0 0", self.post(self.serve(b""), "1.3.0"))
+        self.assertEqual("no answer 0 0", self.post(self.serve(b"HTTP/1.1 200 OK\r\n"), "1.3.0"))
+        self.assertEqual("no answer 0 0", self.post(self.serve(b"x" * 20000), "1.3.0"))
+        self.assertEqual("the server's certificate is not trusted 0 0",
+                         self.post(self.serve(certificate="other"), "1.3.0"))
+        self.assertEqual("cannot reach the server 0 0", self.post("https://localhost:1", "1.3.0"))
+
+    def test_a_download_stops_when_it_is_told_to(self):
+        url = self.serve(b"HTTP/1.1 200 OK\r\n\r\n" + b"x" * 300000)
+        size = int(self.post(url, "1.3.0", FULL_AT="20000").split()[-2])
+        self.assertTrue(20000 < size <= 20000 + 8192, size)
+
+    def test_gives_up_on_a_download_that_takes_too_long(self):
+        url = self.serve(b"HTTP/1.1 200 OK\r\n\r\n" + b"x" * 3000000)
+        self.assertRegex(self.post(url, "1.3.0", SLOW_NETWORK="1"), "^the server took too long ")
 
     def test_will_not_start_without_what_it_needs(self):
         self.assertEqual("cannot start: no server set, see README", self.post(""))

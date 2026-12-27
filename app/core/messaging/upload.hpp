@@ -7,6 +7,7 @@
 #include "core/sampling/sample_queue.hpp"
 #include "core/sampling/system_status.hpp"
 #include "core/timekeeping/ntp.hpp"
+#include "core/updating/updater.hpp"
 
 struct DeviceId
 {
@@ -26,9 +27,9 @@ public:
     {
     }
 
-    /* Write a request with the board's status, the oldest waiting readings, if any,
+    /* Write a request with the state of the board and its firmware, the oldest waiting readings, if any,
      * and the results of commands. */
-    void build(const UtcClock &clock, const SystemStatus &status);
+    void build(const UtcClock &clock, const SystemStatus &status, const FirmwareStatus &firmware);
 
     /* Take in the server's reply: forget the readings it saved and carry out its
      * commands. Returns false, changing nothing, unless it saved every reading. */
@@ -39,6 +40,7 @@ public:
 
 private:
     void append_or_null(const char *name, std::optional<uint32_t> value);
+    void append_firmware(const FirmwareStatus &firmware);
     void append_status(const SystemStatus &status);
     void append_sample(uint32_t sequence, const UtcClock &clock);
     void append_results(const char *name, bool rejected);

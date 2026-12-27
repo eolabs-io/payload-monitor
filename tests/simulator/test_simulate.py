@@ -6,6 +6,7 @@ import http.server
 import io
 import json
 import os
+import struct
 import sys
 import threading
 import time
@@ -72,6 +73,51 @@ class SimulatedBoardTest(unittest.TestCase):
         self.assertEqual([], self.exchange()["done"])
 
 
+def firmware(version, size=5000):
+    """A file that the board takes for firmware."""
+    head = struct.pack("<I16xBBHI", 0x96F3B83D, *version, 0)
+    return head + bytes(size - len(head))
+
+
+class UpdateTest(unittest.TestCase):
+    def setUp(self):
+        self.files = {}
+        self.board = simulate.SimulatedBoard(os.environ["SIMULATOR"], boot="8f3a21c4", utc_ms=START_MS,
+                                             download=lambda version: self.files.get(version))
+        self.addCleanup(self.board.close)
+
+    def exchange(self, *commands):
+        sent = json.loads(self.board.next_request())
+        self.board.receive(json.dumps({"saved": len(sent["samples"]), "commands": commands}))
+        return sent
+
+    def ask_for(self, version, size=5000):
+        self.exchange({"id": "cmd-1", "update_firmware": {"version": version, "size": size}})
+        self.assertEqual(["cmd-1"], self.exchange()["done"])
+        return self.exchange()
+
+    def test_new_firmware_starts_on_trial_and_is_kept_once_it_reaches_the_server(self):
+        self.assertEqual({"version": "1.0.0", "on_trial": False, "problem": None}, self.exchange()["firmware"])
+        self.files["1.1.0"] = firmware((1, 1, 0))
+        before = self.ask_for("1.1.0")
+        self.assertEqual(("1.0.0", "8f3a21c4"), (before["firmware"]["version"], before["boot"]))
+        first = self.exchange()
+        self.assertEqual({"version": "1.1.0", "on_trial": True, "problem": None}, first["firmware"])
+        self.assertNotEqual("8f3a21c4", first["boot"])
+        self.assertGreater(first["samples"][0]["utc_ms"], before["samples"][-1]["utc_ms"])
+        self.assertFalse(self.exchange()["firmware"]["on_trial"])
+
+    def test_an_update_that_fails_is_reported_and_changes_nothing(self):
+        sent = self.ask_for("1.1.0")
+        self.assertEqual({"version": "1.0.0", "on_trial": False,
+                          "problem": "the server does not have this firmware"}, sent["firmware"])
+        self.files["1.1.0"] = firmware((1, 1, 0), size=4999)
+        self.exchange({"id": "cmd-2", "update_firmware": {"version": "1.1.0", "size": 5000}})
+        self.exchange()
+        self.assertEqual("the firmware was cut short", self.exchange()["firmware"]["problem"])
+        self.assertEqual("8f3a21c4", self.exchange()["boot"])
+
+
 class Recorder(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers["Content-Length"]))
@@ -79,6 +125,12 @@ class Recorder(http.server.BaseHTTPRequestHandler):
         self.send_response(self.server.status)
         self.end_headers()
         self.wfile.write(b"the reply")
+
+    def do_GET(self):
+        self.server.received = self.path, self.headers["Authorization"], b""
+        self.send_response(self.server.status)
+        self.end_headers()
+        self.wfile.write(b"a file")
 
     def log_message(self, *arguments):
         pass
@@ -114,6 +166,12 @@ class SendingTest(unittest.TestCase):
 
     def test_sends_the_request_with_its_key(self):
         self.assertEqual(("the reply", ("/v1/samples", "Bearer a-key", b"{}")), self.post(200))
+
+    def test_downloads_firmware_with_its_key(self):
+        self.assertEqual((b"a file", ("/v1/firmware/1.1.0", "Bearer a-key", b"")),
+                         self.with_server(200, lambda url: simulate.download(url, "a-key", "1.1.0")))
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertIsNone(self.with_server(404, lambda url: simulate.download(url, "a-key", "1.1.0"))[0])
 
     def test_a_refusal_or_no_server_is_no_reply(self):
         with contextlib.redirect_stdout(io.StringIO()) as printed:
