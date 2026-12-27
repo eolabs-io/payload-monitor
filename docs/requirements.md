@@ -78,6 +78,15 @@ requirement has no evidence. It cannot tell whether the evidence is good enough.
 | R-27 | The chip's voltage, current and power are measured without disturbing it. | `test_ina228::test_averages_bursts_between_readings`<br>`test_ina228::test_swapped_wires_show_as_negative_current` | B-03 |
 | R-28 | Every tag in the log is explained in the legend. | `test_sample::test_the_legend_explains_every_logged_tag` | not needed |
 
+## Starting and installing
+
+| Id | The board must do this | Tests | Board checks |
+|---|---|---|---|
+| R-29 | The file flashed over USB has the bootloader and the firmware where the chip looks for them, and cannot be made from parts that do not fit. | `test_install_image::test_each_part_is_where_the_chip_looks_for_it`<br>`test_install_image::test_the_largest_bootloader_fits`<br>`test_install_image::test_an_app_without_its_whole_slot_is_refused`<br>`test_install_image::test_an_app_built_for_another_address_is_refused` | B-01 |
+| R-30 | Only firmware signed with our key starts. | none | B-11 |
+| R-31 | Firmware that hangs before it starts the watchdog is restarted. | none | B-12 |
+| R-32 | New firmware that has not been marked as good is erased at the next start, and the firmware before it runs again. | none | B-13 |
+
 ## Board checks
 
 Fill in the result, the date and the commit. Keep failed results and add what was done
@@ -85,7 +94,7 @@ about them.
 
 | Id | Do | Expect | Result |
 |---|---|---|---|
-| B-01 | Flash the board and read the console. | The console starts, and no fault is shown. | waiting for the board |
+| B-01 | Flash `build/install.bin` at `0x08000000` and read the console. | The console starts, and no fault is shown. | waiting for the board |
 | B-02 | Scan the I2C bus, and read the `Chip` line. | Every address in [TAGS.md](TAGS.md) answers, and the values are plausible. | waiting for the board |
 | B-03 | Compare each sensor with a reference: a thermometer, gravity, the local air pressure, a multimeter. | Each is within its maker's stated accuracy. | waiting for the board |
 | B-04 | Unplug and replug each sensor, then the microSD card, while it runs. | Its tag shows as a problem, the others go on, and it recovers. | waiting for the board |
@@ -95,3 +104,6 @@ about them.
 | B-08 | Send readings to the real server; stop it for 10 minutes; send a command. | No reading is missing or repeated, and the command is confirmed. | waiting for the board |
 | B-09 | In a test build, make each task hang in turn, then the Supervisor, then fail a FreeRTOS check. | A restart within the times in the README, and the cause is `watchdog`. | waiting for the board |
 | B-10 | Run for 24 hours, including slow Wi-Fi joins and a server that does not answer. | No restart, and the least free memory and stack level off. | waiting for the board |
+| B-11 | Install firmware signed with another key, then firmware with one byte changed. | The bootloader refuses both. | waiting for the board |
+| B-12 | In a test build, hang at the start of `main`. | A restart about 10 seconds later, again and again. | waiting for the board |
+| B-13 | Write signed firmware with a higher version, made with `--pad` but not `--confirm`, to `0x08240000`, and restart twice. | It runs once; then the bootloader erases it and the first firmware runs. | waiting for the board |

@@ -26,6 +26,8 @@ do not say they are C go through `app/hal/network/nxp_network.hpp` or `extern "C
 - **SDK is read-only.** Never edit, refactor or run the ub-mode tools on
   `../mcuxsdk-26.12`. It is NXP's code, pinned to v26.12.00. Work around SDK bugs
   in this repo so the SDK can still be upgraded cleanly.
+- **`bootloader/` adds to NXP's bootloader**, which is built from the SDK as it is.
+  `public_key.c` is generated. Never commit the signing key.
 - **`board/` holds NXP files copied from the SDK.** Edit them when the board
   setup needs it, and prove the change with a build, but leave them out of the
   crapper, dryer and mutator checks. MCUXpresso Config Tools can overwrite

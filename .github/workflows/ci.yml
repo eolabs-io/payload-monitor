@@ -22,7 +22,7 @@ jobs:
 
             # Its notes, below warnings, are about lists that must be split.
             - name: Check the scripts
-              run: shellcheck -x -S warning *.sh scripts/get_test_sdk.sh
+              run: shellcheck -x -S warning *.sh scripts/get_test_sdk.sh scripts/signing_key.sh
 
             - name: Install Clang and LLVM's coverage tools
               run: sudo apt-get update -q && sudo apt-get install -qy clang llvm

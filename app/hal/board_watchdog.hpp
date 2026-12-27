@@ -7,7 +7,8 @@
 class BoardWatchdog final : public Watchdog
 {
 public:
-    /* Call once. From then on nothing can stop it. */
+    /* From then on nothing can stop it. The bootloader starts it, and the app does so
+     * again, which only gives it more time. */
     void start();
 
     void feed() override;

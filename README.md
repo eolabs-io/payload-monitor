@@ -118,7 +118,8 @@ promises they make about when they will next be heard from:
 | Sender (our server) | 5 minutes while it sends; otherwise 1 minute more than the send interval |
 
 The console names the task that stopped, and the restart comes about 10 seconds
-later. If the Supervisor itself cannot run, the chip restarts too. The next status
+later. If the Supervisor itself cannot run, the chip restarts too. The bootloader starts the
+watchdog, so this also covers firmware that hangs before it gets that far. The next status
 then has the cause `watchdog` ([docs/api.md](docs/api.md)). Readings that were
 waiting to be sent are lost; the microSD card has them.
 
@@ -147,7 +148,8 @@ None of this has run on a board yet. A debugger that pauses the chip for more th
       hal/                  the same interfaces, built on NXP's drivers
         network/            the wired port, Wi-Fi, time server and our server
       tasks/                what FreeRTOS runs: Recorder, TimeKeeper, Sender and Supervisor
-    board/                  NXP's C files for this board: pins, clocks, console
+    board/                  NXP's C files for this board: pins, clocks, console, memory layout
+    bootloader/             what we add to NXP's bootloader: our key and the watchdog
     config/                 settings: Wi-Fi, our server, encryption and FreeRTOS
     cmake/                  compiler and linker options
     tests/                  tests, in the same folders as app/
@@ -169,7 +171,33 @@ build does not need it.
     ./build.sh                  # flash_debug
     ./build.sh flash_release
 
-Output: `build/firmware/payload_monitor.elf` and `build/firmware/payload_monitor.bin`.
+Output: `build/install.bin`, the bootloader and the signed firmware in one file. Flash it at
+`0x08000000`. The parts are in `build/bootloader/` and `build/firmware/`;
+`payload_monitor.bin` does not start without the bootloader.
+
+## Bootloader and signing
+
+The chip starts NXP's bootloader (MCUboot, from the SDK), which starts the firmware only if
+it was signed with our key. This prepares for updates over the network, which do not work yet.
+
+| Address | Size | What |
+|---|---|---|
+| `0x08000000` | 256 KB | bootloader |
+| `0x08040000` | 2 MB | firmware |
+| `0x08240000` | 2 MB | room for an update |
+
+The build needs the signing key at `~/.payload-monitor/signing_key.pem` (set `SIGNING_KEY`
+to override). **Back it up, and never share it.** Without it, boards already installed can
+only be changed over USB, and anyone who has it can sign firmware for them. Its public half is
+`bootloader/public_key.c`. To start afresh with a new key, for which every board must be
+flashed over USB again:
+
+    scripts/signing_key.sh
+
+The version is in `config/version.txt`. Of two firmwares the bootloader starts the one with
+the higher version, so raise it for every release.
+
+Signing does not stop someone who holds the board: they can replace the bootloader too.
 
 ## Test
 
