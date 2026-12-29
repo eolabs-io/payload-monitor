@@ -156,7 +156,8 @@ None of this has run on a board yet. A debugger that pauses the chip for more th
     tests/                  tests, in the same folders as app/
     simulator/              a pretend board, for a computer
     scripts/                shared by the .sh files
-    docs/                   requirements, the tag legend and the server's messages
+    docs/                   requirements, the tag legend, the server's messages and
+                            post-quantum readiness
     build/                  everything that is built; git ignores it
 
 Code in `core/` never includes anything from `hal/` or `tasks/`. Our C++ headers
@@ -209,6 +210,9 @@ The version is in `config/version.txt`. Of two firmwares the bootloader starts t
 the higher version, so raise it for every release.
 
 Signing does not stop someone who holds the board: they can replace the bootloader too.
+
+[docs/post-quantum.md](docs/post-quantum.md) says what a quantum computer would mean for the
+signature and the connection to the server, and what would have to change.
 
 ## Test
 
