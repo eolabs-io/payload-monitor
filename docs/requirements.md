@@ -30,7 +30,7 @@ requirement has no evidence. It cannot tell whether the evidence is good enough.
 | Id | The board must do this | Tests | Board checks |
 |---|---|---|---|
 | R-06 | Every reading is written to the microSD card, under a header that matches it. | `test_open_log::test_saves_every_line_to_the_card`<br>`test_sample::test_csv_rows_line_up_with_the_header` | B-05 |
-| R-07 | A missing card is reported, and recording goes on once it is back. | `test_open_log::test_reports_a_missing_card`<br>`test_open_log::test_reopens_the_file_after_a_failure_at_any_step` | B-04 |
+| R-07 | A missing card is reported, and recording goes on once it is back. | `test_open_log::test_reports_a_missing_card`<br>`test_open_log::test_reports_a_logger_that_does_not_answer`<br>`test_open_log::test_reopens_the_file_after_a_failure_at_any_step` | B-04 |
 
 ## Time
 

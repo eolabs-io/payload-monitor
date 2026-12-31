@@ -52,17 +52,22 @@ extern "C" void setUp(void)
 }
 extern "C" void tearDown(void) {}
 
+static void expect(const char *result, const char *line)
+{
+    TEST_ASSERT_EQUAL_STRING(result, OpenLog::describe(logger->append(HEADER, line)));
+}
+
 static void test_writes_the_header_once_then_each_line(void)
 {
-    TEST_ASSERT_TRUE(logger->append(HEADER, "1,2\r\n"));
-    TEST_ASSERT_TRUE(logger->append(HEADER, "3,4\r\n"));
+    expect("saved", "1,2\r\n");
+    expect("saved", "3,4\r\n");
     TEST_ASSERT_EQUAL_STRING("PAYLOAD.CSV", file_name);
     TEST_ASSERT_EQUAL_STRING(HEADER "1,2\r\n3,4\r\n", contents);
 }
 
 static void test_saves_every_line_to_the_card(void)
 {
-    TEST_ASSERT_TRUE(logger->append(HEADER, "1,2\r\n"));
+    expect("saved", "1,2\r\n");
     TEST_ASSERT_EQUAL_INT32((int32_t)strlen(contents), (int32_t)synced);
 }
 
@@ -78,7 +83,7 @@ static void test_splits_long_lines(void)
         char line[64] = {};
         setUp();
         memcpy(line, text, sizes[i]);
-        TEST_ASSERT_TRUE(logger->append("", line));
+        TEST_ASSERT_TRUE(logger->append("", line) == OpenLog::Result::saved);
         TEST_ASSERT_EQUAL_STRING(line, contents);
     }
 }
@@ -86,14 +91,21 @@ static void test_splits_long_lines(void)
 static void test_reports_a_missing_card(void)
 {
     bus.device(ADDRESS).regs[0x01] = 0x00;
-    TEST_ASSERT_FALSE(logger->append(HEADER, "1,2\r\n"));
+    expect("no card, or card not readable", "1,2\r\n");
+    TEST_ASSERT_EQUAL_STRING("", contents);
+}
+
+static void test_reports_a_logger_that_does_not_answer(void)
+{
+    bus.device(ADDRESS).connected = false;
+    expect("not answering", "1,2\r\n");
     TEST_ASSERT_EQUAL_STRING("", contents);
 }
 
 static void test_reports_a_file_that_will_not_open(void)
 {
     can_open = false;
-    TEST_ASSERT_FALSE(logger->append(HEADER, "1,2\r\n"));
+    expect("cannot write to card", "1,2\r\n");
     TEST_ASSERT_EQUAL_STRING("", contents);
 }
 
@@ -101,16 +113,16 @@ static void test_reopens_the_file_after_a_failure_at_any_step(void)
 {
     unsigned steps;
 
-    TEST_ASSERT_TRUE(logger->append(HEADER, "1,2\r\n"));
+    expect("saved", "1,2\r\n");
     steps = bus.transfer_count();
     TEST_ASSERT_TRUE(steps > 1U);
     for (unsigned step = 1; step <= steps; step++)
     {
         setUp();
         bus.fail_transfer(step);
-        TEST_ASSERT_FALSE(logger->append(HEADER, "1,2\r\n"));
+        expect("not answering", "1,2\r\n");
         contents[0] = '\0';
-        TEST_ASSERT_TRUE(logger->append(HEADER, "3,4\r\n"));
+        expect("saved", "3,4\r\n");
         TEST_ASSERT_EQUAL_STRING(HEADER "3,4\r\n", contents);
     }
 }
@@ -122,6 +134,7 @@ int main(void)
     RUN_EXAMPLE(test_saves_every_line_to_the_card, __LINE__);
     RUN_EXAMPLE(test_splits_long_lines, __LINE__);
     RUN_EXAMPLE(test_reports_a_missing_card, __LINE__);
+    RUN_EXAMPLE(test_reports_a_logger_that_does_not_answer, __LINE__);
     RUN_EXAMPLE(test_reports_a_file_that_will_not_open, __LINE__);
     RUN_EXAMPLE(test_reopens_the_file_after_a_failure_at_any_step, __LINE__);
     return UnityEnd();

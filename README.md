@@ -23,6 +23,11 @@ All share one I2C bus: FLEXCOMM2, SDA on GPIO_16, SCL on GPIO_17, 3.3 V.
 These are the default addresses; changing a jumper on a board changes them. A
 missing device is reported and tried again every second.
 
+The `UR-108` console line says `saved`, or what is wrong: `not answering`, `no card, or card
+not readable`, or `cannot write to card`. OpenLog looks for a card only when it is powered
+up. Without one it flashes its red light three times, over and over, until it is powered up
+again with a FAT16 or FAT32 card in it.
+
 Each power-up or reconnection writes the CSV header again, which marks where a
 new run begins. The magnetometer is not corrected for nearby metal.
 
