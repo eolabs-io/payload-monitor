@@ -79,7 +79,7 @@ void download(HttpsServer &server, const char *version)
 
 void post(HttpsServer &server, const std::string &body)
 {
-    const auto reply = server.post(body);
+    const auto reply = server.post("samples", body);
 
     if (reply)
     {

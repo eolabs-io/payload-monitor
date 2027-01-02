@@ -95,6 +95,9 @@ server's `.env`. Git ignores the file, but the key is built into the
 firmware, so do not share a `.bin` or `.elf` made with it. Without the file
 nothing is sent, and everything else still works.
 
+While someone has the Instruments page open, the board also sends how it moves, about six
+times a second over the same connection. Those movements are only shown, not stored.
+
 The board sends nothing, not even the key, until it knows the time and has
 checked the server's certificate. It trusts certificates from Let's Encrypt,
 Google, Amazon and DigiCert; for any other, add its root certificate to

@@ -97,6 +97,12 @@ requirement has no evidence. It cannot tell whether the evidence is good enough.
 | R-36 | A command to update is confirmed before the update starts, so that the restart does not repeat it. | `test_control::test_an_update_waits_until_the_server_knows_its_command_arrived` | not needed |
 | R-37 | Readings go on, with the right time, during a download. | none | B-17 |
 
+## Showing movement
+
+| Id | The board must do this | Tests | Board checks |
+|---|---|---|---|
+| R-38 | While someone watches, the board sends how it moves several times a second, and nothing extra otherwise. | `test_motion::test_a_movement_has_the_readings_there_are`<br>`test_motion::test_without_a_reading_there_is_no_movement`<br>`test_motion::test_the_server_says_whether_someone_watches`<br>`test_https_server::test_uses_a_connection_again_if_the_server_keeps_it`<br>`test_https_server::test_connects_again_if_the_server_hung_up_in_the_meantime` | B-18 |
+
 ## Board checks
 
 Fill in the result, the date and the commit. Keep failed results and add what was done
@@ -121,3 +127,4 @@ about them.
 | B-15 | During a download, pull the cable; then try again and cut the power. | The old firmware runs on, or starts again, and a later update works. | waiting for the board |
 | B-16 | Update to firmware with a wrong `SERVER_URL`. | After about 15 minutes the board restarts with the old firmware. | waiting for the board |
 | B-17 | Ask for an update that fails at the end (a `size` one too big), and compare the board's UTC with a computer's before the next sync. | No reading is missing for more than 2 seconds, and UTC is right within 50 ms. | waiting for the board |
+| B-18 | Open Instruments, wait one send interval, and tilt the board by hand for 10 minutes. | The drawing follows within about half a second, no reading is missing, and the least free memory levels off. | waiting for the board |

@@ -10,18 +10,19 @@ extern "C" void tearDown(void) {}
 
 static void test_a_request_names_the_server_the_key_and_the_size(void)
 {
-    TEST_ASSERT_EQUAL_STRING("POST /v1/samples HTTP/1.0\r\n"
+    TEST_ASSERT_EQUAL_STRING("POST /v1/motion HTTP/1.0\r\n"
                              "Host: example.com\r\n"
                              "Authorization: Bearer secret\r\n"
+                             "Connection: keep-alive\r\n"
                              "Content-Type: application/json\r\n"
                              "Content-Length: 1234\r\n\r\n",
-                             samples_request_head(*ServerUrl::parse("https://example.com"), "secret", 1234).c_str());
+                             post_request_head(*ServerUrl::parse("https://example.com"), "motion", "secret", 1234).c_str());
 }
 
 static void test_a_request_keeps_the_port_and_path(void)
 {
     const std::string head =
-        samples_request_head(*ServerUrl::parse("https://example.com:8443/board"), "secret", 2).c_str();
+        post_request_head(*ServerUrl::parse("https://example.com:8443/board"), "samples", "secret", 2).c_str();
 
     TEST_ASSERT_TRUE(head.starts_with("POST /board/v1/samples HTTP/1.0\r\nHost: example.com:8443\r\n"));
 }
@@ -51,6 +52,20 @@ static void test_a_reply_has_a_status_and_a_body(void)
     expect("HTTP/1.1 502 \r\n\r\na\r\n\r\nb", 502, "a\r\n\r\nb");
 }
 
+static void test_a_reply_may_say_where_it_ends(void)
+{
+    const auto whole = [](const char *text) { return HttpReply::parse(text)->is_whole(); };
+
+    TEST_ASSERT_TRUE(whole("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}"));
+    TEST_ASSERT_TRUE(whole("HTTP/1.1 200 OK\r\nA: b\r\ncontent-length:2\r\nC: d\r\n\r\n{}"));
+    TEST_ASSERT_TRUE(whole("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"));
+    TEST_ASSERT_FALSE(whole("HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n{}"));
+    TEST_ASSERT_FALSE(whole("HTTP/1.1 200 OK\r\nContent-Length: 1\r\n\r\n{}"));
+    TEST_ASSERT_FALSE(whole("HTTP/1.1 200 OK\r\nContent-Length: x\r\n\r\n"));
+    TEST_ASSERT_FALSE(whole("HTTP/1.1 200 OK\r\nX-Content-Length: 2\r\n\r\n{}"));
+    TEST_ASSERT_FALSE(whole("HTTP/1.1 200 OK\r\n\r\nContent-Length: 2"));
+}
+
 static void test_refuses_what_is_not_a_whole_reply(void)
 {
     TEST_ASSERT_FALSE(HttpReply::parse("").has_value());
@@ -69,6 +84,7 @@ int main(void)
     RUN_EXAMPLE(test_a_request_keeps_the_port_and_path, __LINE__);
     RUN_EXAMPLE(test_firmware_is_asked_for_by_version, __LINE__);
     RUN_EXAMPLE(test_a_reply_has_a_status_and_a_body, __LINE__);
+    RUN_EXAMPLE(test_a_reply_may_say_where_it_ends, __LINE__);
     RUN_EXAMPLE(test_refuses_what_is_not_a_whole_reply, __LINE__);
     return UnityEnd();
 }

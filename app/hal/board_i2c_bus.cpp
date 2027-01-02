@@ -12,7 +12,13 @@ constexpr uint32_t sda_gpio = 16;
 constexpr uint32_t scl_gpio = 17;
 } // namespace
 
-void BoardI2cBus::start()
+bool BoardI2cBus::start()
+{
+    configure();
+    return mutex_.start();
+}
+
+void BoardI2cBus::configure()
 {
     i2c_master_config_t config;
 
@@ -27,11 +33,12 @@ void BoardI2cBus::start()
 
 bool BoardI2cBus::transfer(i2c_master_transfer_t &request)
 {
+    const Mutex::Lock lock(mutex_);
     const status_t status = I2C_MasterTransferBlocking(registers, &request);
 
     if (status == kStatus_I2C_Timeout)
     {
-        start(); /* the controller may be stuck part-way through */
+        configure(); /* the controller may be stuck part-way through */
     }
     return status == kStatus_Success;
 }

@@ -5,6 +5,7 @@ simulate.sh in that project builds the board's program and starts this.
 """
 import contextlib
 import json
+import math
 import os
 import secrets
 import subprocess
@@ -13,6 +14,9 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+
+PAUSE_S = 2  # between messages with readings
+GAP_S = 0.1  # between movements
 
 
 class SimulatedBoard:
@@ -69,9 +73,9 @@ def fetch(url, key, body=None):
         return None
 
 
-def post(url, key, body):
+def post(url, key, path, body):
     """The reply to a message, or an empty string."""
-    return (fetch(url + "/v1/samples", key, body.encode()) or b"").decode()
+    return (fetch(url + path, key, body.encode()) or b"").decode()
 
 
 def download(url, key, version):
@@ -79,16 +83,51 @@ def download(url, key, version):
     return fetch(url + "/v1/firmware/" + version, key)
 
 
+def is_watched(reply):
+    """Whether the server asks for movements."""
+    try:
+        return json.loads(reply)["watched"] is True
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
+def movement(device, now_s):
+    """A board that someone rocks to and fro and from side to side."""
+    across, along = 0.6 * math.sin(now_s), 0.4 * math.sin(now_s * 1.7)
+    return json.dumps({
+        "device": device,
+        "VT-105X_m/s2": round(9.81 * math.sin(across), 3),
+        "VT-105Y_m/s2": round(9.81 * math.cos(across) * math.sin(along), 3),
+        "VT-105Z_m/s2": round(9.81 * math.cos(across) * math.cos(along), 3),
+        "ST-106X_deg/s": round(math.degrees(0.68 * math.cos(now_s * 1.7)), 3),
+        "ST-106Y_deg/s": round(math.degrees(-0.6 * math.cos(now_s)), 3),
+        "ST-106Z_deg/s": 0})
+
+
+def move(device, send, reply, clock, pause):
+    """Waits until the next readings are due. Sends movements meanwhile, if the last reply asks for them."""
+    start = clock()
+    while is_watched(reply) and clock() - start < PAUSE_S:
+        reply = send("/v1/motion", movement(device, clock()))
+        pause(GAP_S)
+    left = PAUSE_S - (clock() - start)
+    if left > 0:
+        pause(left)
+
+
 def main():
     program, url = sys.argv[1], sys.argv[2].rstrip("/")
     key = os.environ["PAYLOAD_MONITOR_DEVICE_KEY"]
+
+    def send(path, body):
+        return post(url, key, path, body)
     with contextlib.closing(SimulatedBoard(program, download=lambda version: download(url, key, version))) as board:
         while True:
             request = board.next_request()
-            reply = post(url, key, request)
+            reply = send("/v1/samples", request)
             print("sent", len(json.loads(request)["samples"]), "readings, reply:", reply or "none")
             board.receive(reply)
-            time.sleep(2)
+            move(json.loads(request)["device"], send, reply, time.monotonic, time.sleep)
 
 
 if __name__ == "__main__":

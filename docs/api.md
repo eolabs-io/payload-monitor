@@ -5,12 +5,14 @@ The board (`app/core/messaging/upload.cpp`, `app/core/messaging/control.cpp`) an
 
 Every request carries a key: `Authorization: Bearer <key>`. There are two keys:
 
-- **device key**: built into the board; may only send readings and download firmware
+- **device key**: built into the board; may only send readings and movements, and download firmware
 - **admin key**: for people; may read readings, send commands and release firmware
 
 Wrong or missing key: `401`. Anything malformed: `400` with a reason, and
 nothing is saved. In both cases the board keeps its readings and tries again.
-The board speaks HTTP/1.0 over TLS 1.2 and opens a new connection each time.
+The board speaks HTTP/1.0 over TLS 1.2. It asks to keep the connection (`Connection: keep-alive`)
+and uses it again if the reply has a `Content-Length`. If the server has hung up since, it
+connects again and repeats the request.
 
 ## `POST /v1/samples` (device key)
 
@@ -45,13 +47,27 @@ The board speaks HTTP/1.0 over TLS 1.2 and opens a new connection each time.
 Reply:
 
 ```json
-{"saved": 1, "commands": [{"id": "cmd-17", "set_sample_interval_s": 10}]}
+{"saved": 1, "commands": [{"id": "cmd-17", "set_sample_interval_s": 10}], "watched": false}
 ```
 
 - `saved`: how many readings in the request are now stored, including any that
   already were. The board forgets them only if this equals the number it sent.
 - `commands`: at most 8, oldest first. Each is repeated in every reply until the
   board lists it in `done` or `rejected`.
+- `watched`: whether someone is looking at how the board moves. If so, it sends
+  [movements](#post-v1motion-device-key) until its next readings are due. Left out, it means no.
+
+## `POST /v1/motion` (device key)
+
+```json
+{"device": "SF1", "VT-105X_m/s2": 0.118, "VT-105Y_m/s2": -0.049, "VT-105Z_m/s2": 9.806,
+ "ST-106X_deg/s": 0.100, "ST-106Y_deg/s": -0.200, "ST-106Z_deg/s": 0.050}
+```
+
+How the board moves at this moment, to show at once. The server does not store it; the usual
+readings have everything that is kept. Reply: `{"watched": true}`. The board sends the next
+movement 50 ms after the reply, and stops when `watched` is not `true` or there is no reply.
+It asks again with its next readings, so movements begin within one send interval.
 
 ## Status
 

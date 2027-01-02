@@ -28,9 +28,8 @@ void PayloadMonitor::run()
     updater_.start(0);
     PRINTF("Firmware  %s%s\r\n", updater_.status().running.text().c_str(),
            updater_.status().on_trial ? ", on trial until it reaches the server" : "");
-    bus_.start();
     health_.start();
-    if (!outbox_.start())
+    if (!bus_.start() || !outbox_.start())
     {
         PRINTF("Not enough memory, or no random numbers\r\n");
         fault_stop(__FILE__, __LINE__);

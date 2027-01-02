@@ -61,8 +61,11 @@ private:
     Outbox outbox_{DEVICE_NAME, random_};
     HttpsServer server_{SERVER_URL, DEVICE_KEY, root_certificates, random_, time_keeper_, timer_};
     Watched trial_{.name = "new firmware that must reach the server"};
+    /* The same chip as ism330dhcx_, for the Sender. Each task has its own object, so that
+     * neither has to wait for the other. */
+    Ism330dhcx motion_{bus_, timer_};
     Updater updater_{firmware_, server_, trial_.promise};
-    Sender sender_{outbox_, server_, updater_, network_, time_keeper_};
+    Sender sender_{outbox_, server_, updater_, network_, time_keeper_, DEVICE_NAME, motion_};
 
     Station station_{sensors_, timer_, time_keeper_};
     Recorder recorder_{station_, open_log_, outbox_, network_, time_keeper_, sender_, health_, timer_};

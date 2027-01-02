@@ -8,6 +8,7 @@
 #include "core/interfaces/timer.hpp"
 #include "core/interfaces/utc_source.hpp"
 #include "core/messaging/http.hpp"
+#include "hal/network/tls_connection.hpp"
 #include "mbedtls/ctr_drbg.h"
 #include "mbedtls/entropy.h"
 #include "mbedtls/ssl.h"
@@ -20,15 +21,16 @@ public:
     /* `roots` is the certificates we trust, as PEM text with its final zero. */
     constexpr HttpsServer(const char *url, const char *key, std::span<const char> roots, RandomSource &random,
                           const UtcSource &utc, const Timer &timer)
-        : url_text_(url), key_(key), roots_text_(roots), random_(random), utc_(utc), timer_(timer)
+        : url_text_(url), key_(key), roots_text_(roots), random_(random), utc_(utc), timer_(timer), connection_(timer)
     {
     }
 
     /* Call once, from the task that will use it. False if it can never work. */
     bool start();
 
-    /* Send readings and wait for the reply, which lasts until the next call. */
-    std::optional<HttpReply> post(std::string_view body);
+    /* Send `what`, such as "samples", and wait for the reply, which lasts until the next
+     * call. Uses the last connection again if it can. */
+    std::optional<HttpReply> post(const char *what, std::string_view body);
 
     /* May take download_max_ms and a minute more. */
     static constexpr uint32_t download_max_ms = 600000;
@@ -46,9 +48,11 @@ private:
     bool set_up_tls();
     template <typename Talk>
     bool converse(int64_t max_ms, Talk talk);
-    int read(mbedtls_ssl_context &tls, size_t size);
-    std::optional<HttpReply> read_reply(mbedtls_ssl_context &tls);
-    bool read_file(mbedtls_ssl_context &tls, ByteSink &sink);
+    template <typename Talk>
+    bool talk_within_time(Talk talk);
+    int read(size_t size);
+    std::optional<HttpReply> read_reply();
+    bool read_file(ByteSink &sink);
     std::nullopt_t fail(const char *problem);
 
     /* Mbed TLS's request for the time has no room for an object. */
@@ -66,8 +70,9 @@ private:
     mbedtls_ctr_drbg_context numbers_ = {};
     mbedtls_x509_crt roots_           = {};
     mbedtls_ssl_config settings_      = {};
-    const char *problem_              = "";
-    std::array<char, 8192> reply_     = {};
+    TlsConnection connection_;
+    const char *problem_          = "";
+    std::array<char, 8192> reply_ = {};
 };
 
 #endif

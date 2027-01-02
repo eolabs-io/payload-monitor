@@ -54,6 +54,21 @@ class Canned(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class Keeping(Canned):
+    """Keeps its connections, for as many requests as its server allows on each."""
+    protocol_version = "HTTP/1.1"
+
+    def setup(self):
+        super().setup()
+        self.server.connections.append(self)
+        self.requests = 0
+
+    def do_POST(self):
+        super().do_POST()
+        self.requests += 1
+        self.close_connection = self.requests == self.server.requests_max
+
+
 class HttpsServerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -66,10 +81,12 @@ class HttpsServerTest(unittest.TestCase):
         make_certificate(cls.folder, "rsa", "localhost", key=("rsa:2048",))
         make_certificate(cls.folder, "other", "example.com")
 
-    def serve(self, reply=SAVED, certificate="good"):
+    def serve(self, reply=SAVED, certificate="good", handler=Canned, requests_max=None):
         """Starts a server and returns its address. self.received is what it was sent."""
-        server = http.server.HTTPServer(("127.0.0.1", 0), Canned)
+        server = http.server.HTTPServer(("127.0.0.1", 0), handler)
         server.reply = reply
+        server.requests_max = requests_max
+        server.connections = self.connections = []
         server.received = self.received = []
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
@@ -103,6 +120,27 @@ class HttpsServerTest(unittest.TestCase):
         self.assertEqual('200 {"saved": 100, "commands": []}', self.post(self.serve()))
         self.assertEqual([("POST /v1/samples HTTP/1.0", "Bearer " + KEY, UPLOAD)] * 2, self.received)
         self.assertGreater(len(UPLOAD), 4096)  # more than one piece of encrypted data
+
+    def keep(self, body=b'{"saved": 100}', **options):
+        head = b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n"
+        return self.serve(head % len(body) + body, handler=Keeping, **options)
+
+    def test_uses_a_connection_again_if_the_server_keeps_it(self):
+        self.assertEqual('200 {"saved": 100}', self.post(self.keep()))
+        self.assertEqual((2, 1), (len(self.received), len(self.connections)))
+
+    def test_connects_again_if_the_server_hung_up_in_the_meantime(self):
+        self.assertEqual('200 {"saved": 100}', self.post(self.keep(requests_max=1)))
+        self.assertEqual((2, 2), (len(self.received), len(self.connections)))
+
+    def test_a_reply_shorter_than_the_server_says_is_no_answer(self):
+        self.assertEqual("no answer", self.post(self.serve(b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\n{}")))
+
+    def test_the_largest_reply_that_fits_keeps_the_connection(self):
+        head = b"HTTP/1.1 200 OK\r\nContent-Length: 8000\r\n\r\n"
+        body = b"x" * 8000
+        self.assertEqual("200 " + body.decode(), self.post(self.serve(head + body, handler=Keeping)))
+        self.assertEqual(1, len(self.connections))
 
     def test_an_rsa_certificate_works_too(self):
         self.assertTrue(self.post(self.serve(certificate="rsa")).startswith("200 "))

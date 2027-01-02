@@ -5,6 +5,7 @@ import contextlib
 import http.server
 import io
 import json
+import math
 import os
 import struct
 import sys
@@ -148,7 +149,7 @@ class SendingTest(unittest.TestCase):
             return result, server.received
 
     def post(self, status):
-        return self.with_server(status, lambda url: simulate.post(url, "a-key", "{}"))
+        return self.with_server(status, lambda url: simulate.post(url, "a-key", "/v1/samples", "{}"))
 
     def run_until_the_first_pause(self, url):
         with mock.patch("sys.argv", ["simulate.py", os.environ["SIMULATOR"], url + "/"]), \
@@ -164,6 +165,34 @@ class SendingTest(unittest.TestCase):
         self.assertEqual(("/v1/samples", "Bearer a-key"), (path, key))
         self.assertAlmostEqual(time.time(), json.loads(body)["samples"][0]["utc_ms"] / 1000, delta=30)
 
+    def test_moves_while_someone_watches(self):
+        sent, pauses = [], []
+        replies = ['{"watched": true}', "", "never asked for"]
+
+        def send(path, body):
+            sent.append((path, json.loads(body)))
+            return replies.pop(0)
+        simulate.move("SF1", send, '{"watched": true}', clock=lambda: 10 + len(pauses) / 10, pause=pauses.append)
+        self.assertEqual(["/v1/motion"] * 2, [path for path, _ in sent])
+        self.assertEqual("SF1", sent[0][1]["device"])
+        self.assertAlmostEqual(9.81, math.hypot(*(sent[1][1]["VT-105%s_m/s2" % axis] for axis in "XYZ")), places=2)
+        self.assertNotEqual(sent[0][1], sent[1][1])
+        self.assertAlmostEqual(simulate.PAUSE_S, sum(pauses))
+
+    def test_stops_moving_when_readings_are_due(self):
+        now = [0]
+
+        def pause(seconds):
+            now[0] += seconds
+        simulate.move("SF1", lambda path, body: '{"watched": true}', '{"watched": true}', lambda: now[0], pause)
+        self.assertAlmostEqual(simulate.PAUSE_S, now[0], delta=simulate.GAP_S)
+
+    def test_stays_still_when_nobody_watches(self):
+        for reply in ("", "no json", "[]", '{"saved": 1}', '{"watched": false}'):
+            pauses = []
+            simulate.move("SF1", None, reply, clock=lambda: 0, pause=pauses.append)
+            self.assertEqual([simulate.PAUSE_S], pauses)
+
     def test_sends_the_request_with_its_key(self):
         self.assertEqual(("the reply", ("/v1/samples", "Bearer a-key", b"{}")), self.post(200))
 
@@ -176,7 +205,7 @@ class SendingTest(unittest.TestCase):
     def test_a_refusal_or_no_server_is_no_reply(self):
         with contextlib.redirect_stdout(io.StringIO()) as printed:
             self.assertEqual("", self.post(401)[0])
-            self.assertEqual("", simulate.post("http://127.0.0.1:1", "a-key", "{}"))
+            self.assertEqual("", simulate.post("http://127.0.0.1:1", "a-key", "/v1/samples", "{}"))
         self.assertEqual(2, printed.getvalue().count("not sent, will retry"))
 
 
